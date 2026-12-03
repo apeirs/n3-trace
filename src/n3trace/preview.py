@@ -95,8 +95,8 @@ def parse_arg(text: str, typ: str, decimals: int | None = None) -> Any:
             return hash_to_le(to_hash(text))
         if typ == "Integer":
             t = text.replace("_", "")
-            if decimals is not None and "." in t:
-                return parse_amount(t, decimals)
+            if decimals is not None and not t.lower().lstrip("-").startswith("0x"):
+                return parse_amount(t, decimals)  # NEP-17 amount in whole tokens; hex stays raw units
             return int(t, 0)
         if typ == "Boolean":
             if text.lower() not in ("true", "false", "1", "0"):

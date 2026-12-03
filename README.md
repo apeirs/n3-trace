@@ -167,7 +167,7 @@ started failing.
 ### `preview`: before you sign
 
 A call typed on the command line. Its arguments are checked against the ABI, and NEP-17 amounts are in whole
-tokens:
+tokens (`1` is 1 GAS; give raw units in hex, `0x…`):
 
 ```
 $ n3-trace preview --call gas transfer NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq NcpYQyfknkSrqW1ZW6ku4LRu9h5Tt3dqGv 0.5 null \

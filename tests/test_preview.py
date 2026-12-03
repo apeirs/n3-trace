@@ -38,6 +38,8 @@ class Args(unittest.TestCase):
     def test_types(self):
         self.assertEqual(parse_arg(SENDER, "Hash160"), address_to_le(SENDER))
         self.assertEqual(parse_arg("1.5", "Integer", 8), 150000000)
+        self.assertEqual(parse_arg("2", "Integer", 8), 200000000)  # whole tokens, as the README says
+        self.assertEqual(parse_arg("0x10", "Integer", 8), 16)  # hex: raw units
         self.assertEqual(parse_arg("1_000", "Integer"), 1000)
         self.assertEqual(parse_arg("0x10", "Integer"), 16)
         self.assertIs(parse_arg("true", "Boolean"), True)
