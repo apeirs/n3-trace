@@ -271,6 +271,33 @@ A system fee far above the gas used gets a warning, because N3 burns the unused 
   ! system fee 0.055 GAS was 25x the gas used (0.00215925 GAS); the unused 0.05284075 GAS was burned, N3 does not refund it
 ```
 
+### A FAULT: where it happened and why
+
+For a FAULTed transaction `tx` names the contract, the function and the instruction that faulted, from the
+replay's call stack and the contracts' NEF scripts. Here a NEX transfer (block 15,206,549) was refused by the
+receiving contract: its `onNEP17Payment` called a private function at offset 1406, which logs and ABORTs:
+
+```
+$ n3-trace tx 0x178ac52e21b015588b9b34104d1a1be37670169d77c1467e75fea9cbb7421e6c
+...
+Result: FAULT, gas 0.0042034
+  exception: at instruction 1430 (ABORT): ABORT
+  faulted in: NEX Swap to Polygon contract.onNEP17Payment > function at 1406 (0x3b4e98dc…5b44) at instruction 1430 (ABORT)
+  likely cause: a contract called ABORT: it rejected the call on purpose
+```
+
+When the contract's manifest confirms it, a `cause:` line names one of three causes:
+
+- an event the manifest does not declare, or one emitted with the wrong number or type of parameters (these
+  FAULT since the Basilisk hardfork, mainnet block 4,120,000);
+- a `System.Contract.Call` that the caller's manifest permissions do not allow, with the callee, the method and
+  what the permissions do allow;
+- a NEP-17 `transfer` that throws (ASSERT, THROW, ABORT) where the standard says it should return false.
+
+Every other FAULT keeps the raw exception, without a guess. Older nodes logged a contract's FAULT under the native
+that called it (`at instruction 29 (SYSCALL): failed native call: at instruction 3849 (THROW): ...`); `tx` locates
+the inner one, here a function of `TTMMarket.onNEP17Payment` under `GasToken.transfer`.
+
 ### `disasm` and `block`
 
 ```
@@ -296,6 +323,40 @@ $ n3-trace disasm 0x45221017442f49751845059878b0ac3f08ba36c918510c181eae50fed14d
 `disasm` also takes a raw script (offline), a contract hash or address (its NEF), or a native name such as
 `GasToken`. `block 14831181` prints one line per transaction with its calls, state and gas.
 
+### `faults`: which contracts FAULT, and why
+
+`faults --blocks A-B` (or `--last N`) reads every block and execution log in the range and groups the FAULTed
+transactions by contract, method and cause, with a count and an example for each group:
+
+```
+$ n3-trace faults --blocks 15114998-15414997
+FAULTed transactions in blocks 15,114,998-15,414,997 (300,000 blocks, 2026-11-22 16:09:20Z to 2026-12-03 14:08:20Z)
+  14,928 transactions, 20 FAULTed (0.1%)
+
+By contract, method and cause (5 groups)
+     13  FlamingoBroker, function at 873  [exception]
+         ABORTMSG is executed. Reason: Invalid balance in contract [IncreaseUserBalance]
+         e.g. 0xdbf02000713a0068d705a4de1d12211013bd3a9e48e20e04da1006aee9967174
+      3  Kangaroo, function at 971  [exception]
+         ABORTMSG is executed. Reason: GAS losed
+         e.g. 0x7dbd38379a327547de0063299de954b00097167bcd007bab7242e09b2d3cf288
+      2  FlamingoConvert.standardConvert  [exception]
+         ABORTMSG is executed. Reason: Trade amount is less than minAmountOut
+         e.g. 0x36c0d1eb44119fbb4faefc781d47bb83061281f951cf1ae84d8e482f5ad82d70
+      1  NEX Swap to Polygon contract.onNEP17Payment > function at 1406  [exception]
+         ABORT
+         e.g. 0x178ac52e21b015588b9b34104d1a1be37670169d77c1467e75fea9cbb7421e6c
+      1  NeoXBridge, function at 5806  [exception]
+         ABORTMSG is executed. Reason: Token transfer failed
+         e.g. 0xa3d68cf298858a695f4286eccd3ad07f055f967ae99936be2ac68fa4d8d99df3
+```
+
+That is the last 300,000 mainnet blocks (about 10 days) on 2026-12-03, read in 22 minutes from the public nodes.
+All 20 FAULTs were contracts rejecting a call on purpose (ABORT/ABORTMSG). None of the three causes above occurred:
+no undeclared or malformed event, no forbidden call, no NEP-17 transfer that throws. Those are covered by
+hand-built contracts in the tests. A function that the ABI does not list is named by its offset, after the only ABI
+method that calls it, if there is one.
+
 ## How it works
 
 | Step | RPC |
@@ -309,6 +370,9 @@ $ n3-trace disasm 0x45221017442f49751845059878b0ac3f08ba36c918510c181eae50fed14d
 | same gas limit as on chain, if the plain replay differs | the entry script behind `GasLeft PUSHINT64 SUB BurnGas`, which burns all but the system fee; the prefix's cost is measured with two probe scripts |
 | earlier transactions of the block, if the replay still differs | their entry scripts, each followed by `CLEAR`, in front of this one in one `invokescripthistoric`, with their signers added; a second call runs them alone and must reproduce their on-chain events; this transaction's events, gas, calls and writes are what follows |
 | preview | `invokescript(script, signers, diagnostics=true)`, `calculatenetworkfee`, `getstorage` |
+| where a FAULT happened | the exception's `at instruction N (OP)`, matched against the scripts on the replay's call stack (the last branch of `invokedcontracts`); the deepest one with `OP` at `N` wins. The function is the ABI method or the compiler's private function (it starts at an `INITSLOT`) that holds `N`; a private one is named after the only ABI method that calls it, if there is one |
+| why | the faulting contract's manifest: declared events, `permissions`, `supportedstandards` |
+| `faults` | `getblock` (verbose) and `getapplicationlog` in batches of 40, at most `--jobs` requests at a time |
 
 The entry script is decoded by a small symbolic NeoVM pass. It covers the `PUSH… PACK PUSH15 PUSHDATA SYSCALL
 System.Contract.Call` pattern that wallets and SDKs emit, results passed between calls, and ASSERTs on results.
@@ -329,8 +393,10 @@ technique without the tool.
 | `--json` | everything above as JSON (values typed: hashes big-endian, amounts as integers) |
 | `--no-storage` | skip storage writes |
 | `--tree-lines N`, `--storage-rows N` | how much to print (0 = all) |
+| `--blocks A-B`, `--last N`, `--jobs N` | `faults`: the block range, and how many requests run at once (default 3, at most one per endpoint) |
 
-Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. A CI step can run
+Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. `faults` exits `0` when the
+scan completed, whatever it found, and `2` if any block or log could not be read: it never prints a partial result. A CI step can run
 `n3-trace preview` on the transaction a deploy script is about to send and stop on 3.
 
 ## Limits
@@ -351,6 +417,11 @@ Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error
 - History reaches back as far as the node keeps state (about 2.1M blocks on the public mainnet nodes).
 - Storage values are decoded without the contract's source: integers, structs and addresses come out readable,
   other layouts are shown as hex.
+- Private functions are told apart by their `INITSLOT`. One without arguments or locals has none, so a FAULT in
+  it is attributed to the function compiled just before it. Without a replay that
+  reproduces the FAULT (state too old, or a replay that differs), only the entry script and the contracts it
+  calls directly are checked, and the output says so. Source lines are out of scope: N3 contracts ship no debug
+  info on chain.
 - `preview` refuses `WitnessRules` and `CustomGroups` signers typed on the command line. Pass the raw
   transaction instead, which carries them.
 
@@ -361,9 +432,11 @@ PYTHONPATH=src:tests python -m unittest discover -s tests -t . -v              #
 N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v           # live mainnet and testnet
 ```
 
-The fixtures in `tests/fixtures/` are recorded RPC answers for eleven mainnet transactions (a GAS transfer, a
+The fixtures in `tests/fixtures/` are recorded RPC answers for thirteen mainnet transactions (a GAS transfer, a
 swap, three order-book trades, a two-signer NEO transfer, an overpaid fee, a bridge withdrawal, a stake keyed by
-its tx hash, a NEO transfer after another to the same account in its block) and four previews.
+its tx hash, a NEO transfer after another to the same account in its block, a NEX transfer whose receiver
+ABORTs, a 2022 GAS payment that a market's `onNEP17Payment` THROWs on), a 100-block `faults` scan and four previews. `test_fault.py` also builds small contracts by hand for the
+three FAULT causes, which recent mainnet blocks do not contain (see below).
 The CLI can record new ones with the hidden `--record FILE` option and play them back with `--replay FILE`.
 
 ### Mainnet sweep
