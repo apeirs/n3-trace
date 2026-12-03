@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
@@ -267,6 +268,7 @@ def where_text(f: dict[str, Any]) -> str:
 
 # -- faults: scan a block range ------------------------------------------------------------------------------------
 BATCH = 40
+PROGRESS_EVERY = 10.0  # seconds between progress lines on a terminal
 
 
 class ScanError(Exception):
@@ -284,6 +286,10 @@ def scan(rpc: Any, lo: int, hi: int, jobs: int = 3, progress: Callable[[str], No
     after the client's retries stops the scan with ScanError: no partial result is returned as if it were complete.
     """
     jobs = max(1, min(jobs, getattr(rpc, "lanes", 1)))
+
+    last = [time.monotonic()]
+
+    last = [time.monotonic()]
 
     def run(reqs: list[tuple[str, list[Any]]], what: str) -> list[Any]:
         chunks = [reqs[i:i + BATCH] for i in range(0, len(reqs), BATCH)]
@@ -303,8 +309,11 @@ def scan(rpc: Any, lo: int, hi: int, jobs: int = 3, progress: Callable[[str], No
         try:
             for k, res in enumerate(ex.map(one, range(len(chunks)))):
                 out += res
-                if progress and (k + 1) % 25 == 0:
-                    progress(f"{what}: {(k + 1) * BATCH:,} of {len(reqs):,}")
+                if progress and time.monotonic() - last[0] >= PROGRESS_EVERY:
+                    last[0] = time.monotonic()
+                    bad = sum(1 for r in out if isinstance(r, dict) and _app(r).get("vmstate", "HALT") != "HALT")
+                    progress(f"{what}: {min((k + 1) * BATCH, len(reqs)):,} of {len(reqs):,}"
+                             + (f", {bad:,} FAULTs so far" if what != "blocks" else ""))
         finally:
             ex.shutdown(wait=True, cancel_futures=True)  # on a failure, do not keep loading the nodes
         return out

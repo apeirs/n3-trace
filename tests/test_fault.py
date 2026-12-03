@@ -3,6 +3,7 @@ pkg/core/interop/runtime/engine.go, pkg/core/interop/contract/call.go)."""
 
 import json
 import unittest
+from unittest import mock
 
 from helpers import FAULT_NESTED, FAULT_RANGE, FAULT_RECEIVER, fixture_path, replay, run_cli
 
@@ -218,6 +219,18 @@ class FaultScan(unittest.TestCase):
         self.assertIn("3 transactions, 1 FAULTed", out)
         self.assertIn("1  NEX Swap to Polygon contract.onNEP17Payment > function at 1406  [exception]", out)
         self.assertIn(f"e.g. {FAULT_RECEIVER}", out)
+
+    def test_progress_goes_to_stderr_only(self):
+        a, b = FAULT_RANGE
+        argv = ("faults", "--blocks", f"{a}-{b}", "--replay", fixture_path("faults-range.json"))
+        _, plain, _ = run_cli(*argv)
+        lines: list[str] = []
+        with mock.patch("n3trace.cli.progress_printer", return_value=lines.append), \
+                mock.patch("n3trace.fault.PROGRESS_EVERY", 0):
+            code, out, _ = run_cli(*argv)
+        self.assertEqual((code, out), (0, plain))
+        self.assertTrue(any(s.startswith("blocks: ") and " of 100" in s for s in lines))
+        self.assertTrue(any("application logs: 3 of 3, 1 FAULTs so far" in s for s in lines))
 
     def test_json_groups(self):
         a, b = FAULT_RANGE

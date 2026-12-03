@@ -181,14 +181,15 @@ What the signers' balances do
 …
 ```
 
-An entry script that would FAULT (a transfer of more GAS than the account holds, with the result ASSERTed):
+An entry script that would FAULT (a transfer of 1,000,000 GAS, more than that account holds, with the result ASSERTed; the script is one `transfer` call followed by the `ASSERT` opcode `39`, so you can paste it as is):
 
 ```
-$ n3-trace preview --script 0b0300…5239 --signer NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq      # exit code 3
-Preview on the state after block 14,832,692: would FAIL
+$ n3-trace preview --script 0b0300407a10f35a00000c14b973613e8ffaf4ef64dadb0ab71c042064c93d680c1406454d58f0dace9a8d1b0595353b4fe6f3f0de4114c01f0c087472616e736665720c14cf76e28bd0062c4a478ee35561011319f3cfa4d241627d5b5239 \
+    --signer NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq      # exit code 3
+Preview on the state after block 15,417,729: would FAIL
   gas needed 0.00215926
   X the script FAULTs: at instruction 94 (ASSERT): ASSERT failed
-  last contract entered: GasToken.transfer
+  faulted in: entry script, after call #1 at instruction 94 (ASSERT)
   likely cause: the entry script asserts that transfer #1 returned true, and it returned false (for a NEP-17 transfer: balance too low, or the sender did not sign)
 
 What the signers' balances do
