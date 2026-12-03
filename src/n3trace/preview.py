@@ -13,6 +13,7 @@ from typing import Any
 from . import storage as storage_mod
 from .chain import ContractBook
 from .codec import address_to_le, b64e, hash_to_le, parse_amount, to_hash
+from .fault import explain
 from .rpc import RpcError
 from .script import decode_script
 from .trace import (
@@ -255,6 +256,7 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
         model["fault_path"] = last_entered(tree)
         model["fault_hint"] = fault_hint(inv.get("exception"), gasconsumed, tx.sysfee if tx is not None else None,
                                          decoded, model["fault_path"])
+        model["fault"] = explain(inv.get("exception"), diag.get("invokedcontracts"), script, decoded, book)
     return model
 
 

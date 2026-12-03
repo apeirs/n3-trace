@@ -34,6 +34,8 @@ jobs:
             --replay tests/fixtures/tx-swap.json > swap.txt
           grep -q "same as on chain" swap.txt
           grep -q "Call tree (19 contract calls, depth 4)" swap.txt
+          n3-trace faults --blocks 15206500-15206599 --replay tests/fixtures/faults-range.json > faults.txt
+          grep -q "3 transactions, 1 FAULTed" faults.txt
           set +e
           n3-trace preview @tests/fixtures/tx-gas-transfer.raw --replay tests/fixtures/preview-raw.json > raw.txt
           test $? -eq 3 && grep -q "validUntilBlock 14832441 has passed" raw.txt

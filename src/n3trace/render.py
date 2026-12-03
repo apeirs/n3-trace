@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .codec import format_amount
+from .fault import where_text
 
 MAX_TEXT = 110
 
@@ -168,6 +169,19 @@ def _storage(o: Out, rows: list[dict[str, Any]] | None, limit: int, halted: bool
         o(f"  … {len(rows) - limit} more (--json has all)")
 
 
+def _fault(o: Out, f: dict[str, Any] | None, path: list[str] | None, hint: str | None) -> None:
+    """Where a FAULT happened (or, when it cannot be pinned, the last contract entered) and its cause."""
+    if f:
+        o(f"  faulted in: {where_text(f)}")
+        if f.get("cause"):
+            o(f"  cause: {cut(f['cause']['text'], 400)}")
+            return
+    elif path:
+        o(f"  last contract entered: {' > '.join(path)}")
+    if hint:
+        o(f"  likely cause: {hint}")
+
+
 # -- transaction ----------------------------------------------------------------------------------------------------
 def transaction(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40) -> str:
     o = Out()
@@ -197,10 +211,7 @@ def transaction(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40)
         o.head(f"Result: {on['state']}, gas {g(on['gasconsumed'])}")
         if on.get("exception"):
             o(f"  exception: {cut(on['exception'], 200)}")
-            if m.get("fault_path"):
-                o(f"  last contract entered: {' > '.join(m['fault_path'])}")
-            if m.get("fault_hint"):
-                o(f"  likely cause: {m['fault_hint']}")
+            _fault(o, m.get("fault"), m.get("fault_path"), m.get("fault_hint"))
         if on["stack"]:
             o("  stack: " + cut(", ".join(s["text"] for s in on["stack"]), 150))
         _events(o, on["notifications"])
@@ -224,10 +235,7 @@ def transaction(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40)
             o.head(line)
             if r.get("exception"):
                 o(f"  exception: {cut(r['exception'], 200)}")
-                if r.get("fault_path"):
-                    o(f"  last contract entered: {' > '.join(r['fault_path'])}")
-                if r.get("fault_hint"):
-                    o(f"  likely cause: {r['fault_hint']}")
+                _fault(o, r.get("fault"), r.get("fault_path"), r.get("fault_hint"))
             if "notifications" in r:
                 _events(o, r["notifications"], "Replay events")
                 _moves(o, r["transfers"], r["deltas"])
@@ -258,10 +266,8 @@ def preview(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40) -> 
         o(f"  X {e}")
     for w in m["warnings"]:
         o(f"  ! {w}")
-    if m.get("fault_path"):
-        o(f"  last contract entered: {' > '.join(m['fault_path'])}")
-    if m.get("fault_hint"):
-        o(f"  likely cause: {m['fault_hint']}")
+    if m["verdict"] == "FAULT":
+        _fault(o, m.get("fault"), m.get("fault_path"), m.get("fault_hint"))
 
     if m["signer_deltas"]:
         o.head("What the signers' balances do")
@@ -296,4 +302,21 @@ def block(m: dict[str, Any]) -> str:
         o(f"       {cut(calls, 120)}  ({t['events']} events)")
         if t.get("exception"):
             o(f"       exception: {cut(t['exception'], 120)}")
+    return o.text()
+
+
+# -- faults ------------------------------------------------------------------------------------------------------------
+def faults(m: dict[str, Any]) -> str:
+    o = Out()
+    span = f", {when(m['time'][0])} to {when(m['time'][1])}" if m.get("time") else ""
+    o(f"FAULTed transactions in blocks {m['from']:,}-{m['to']:,} ({plural(m['blocks'], 'block')}{span})")
+    n, t = len(m["faulted"]), m["transactions"]
+    o(f"  {plural(t, 'transaction')}, {n:,} FAULTed" + (f" ({100 * n / t:.1f}%)" if t else ""))
+    if not n:
+        return o.text()
+    o.head(f"By contract, method and cause ({plural(len(m['groups']), 'group')})")
+    for g in m["groups"]:
+        o(f"  {g['count']:>5}  {g['where']}  [{g['cause']}]")
+        o(f"         {cut(g['text'], 300)}")
+        o(f"         e.g. {g['txs'][0]}")
     return o.text()

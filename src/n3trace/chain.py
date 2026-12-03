@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
-from .codec import as_int, as_text, stack_value
+from .codec import as_int, as_text, b64d, stack_value
 from .rpc import RpcError
 
 
@@ -18,6 +18,10 @@ class Contract:
     methods: dict[tuple[str, int], dict[str, Any]] = field(default_factory=dict)
     events: dict[str, list[dict[str, str]]] = field(default_factory=dict)
     native: bool = False
+    script: bytes | None = None  # NEF script; None when the node's answer (or a fixture) left it out
+    tokens: list[dict[str, Any]] = field(default_factory=list)  # NEF method tokens, for CALLT
+    permissions: list[dict[str, Any]] | None = None
+    groups: list[str] = field(default_factory=list)
 
     @classmethod
     def from_state(cls, state: dict[str, Any], native: bool = False) -> "Contract":
@@ -30,10 +34,12 @@ class Contract:
                 "params": [{"name": p.get("name"), "type": p.get("type")} for p in params],
                 "returntype": meth.get("returntype"),
                 "safe": bool(meth.get("safe")),
+                "offset": meth.get("offset"),
             }
         events = {}
         for ev in abi.get("events") or []:
             events.setdefault(ev.get("name"), [{"name": p.get("name"), "type": p.get("type")} for p in ev.get("parameters") or []])
+        nef = state.get("nef") or {}
         return cls(
             hash=state.get("hash"),
             id=state.get("id"),
@@ -42,6 +48,10 @@ class Contract:
             methods=methods,
             events=events,
             native=native,
+            script=b64d(nef["script"]) if nef.get("script") else None,
+            tokens=list(nef.get("tokens") or []),
+            permissions=m.get("permissions"),
+            groups=[g.get("pubkey") for g in m.get("groups") or []],
         )
 
     def method(self, name: str | None, nargs: int | None) -> dict[str, Any] | None:
@@ -51,6 +61,25 @@ class Contract:
             return self.methods[(name, nargs)]
         same = [v for (n, _k), v in self.methods.items() if n == name]
         return same[0] if len(same) == 1 else None
+
+    def method_at(self, offset: int) -> tuple[str, int] | None:
+        """The ABI method whose code holds `offset`: the one starting last at or before it (private helpers the
+        compiler placed after a public method count as that method's code)."""
+        best = None
+        for (name, _n), meta in self.methods.items():
+            o = meta.get("offset")
+            if isinstance(o, int) and o <= offset and (best is None or o > best[1]):
+                best = (name, o)
+        return best
+
+    def can_call(self, callee: "Contract", method: str) -> bool:
+        """Whether this contract's manifest permissions allow calling `method` on `callee` (as Manifest.CanCall)."""
+        for p in self.permissions or []:
+            c, ms = p.get("contract"), p.get("methods")
+            if c == "*" or c == callee.hash or c in callee.groups:
+                if ms == "*" or method in (ms or []):
+                    return True
+        return False
 
     @property
     def is_token(self) -> bool:

@@ -3,9 +3,10 @@
 import os
 import unittest
 
-from helpers import SWAP
+from helpers import FAULT_RANGE, FAULT_RECEIVER, SWAP
 
 from n3trace.chain import ContractBook
+from n3trace.fault import scan
 from n3trace.preview import build_call, parse_signer, preview
 from n3trace.rpc import Rpc
 from n3trace.trace import trace_tx
@@ -30,6 +31,11 @@ class Mainnet(unittest.TestCase):
         m = preview(self.rpc, script, [], book=book)
         self.assertEqual(m["verdict"], "HALT")
         self.assertEqual(m["storage"], [])
+
+    def test_faults_scan(self):
+        m = scan(self.rpc, *FAULT_RANGE)
+        self.assertEqual([f["hash"] for f in m["faulted"]], [FAULT_RECEIVER])
+        self.assertEqual(m["faulted"][0]["fault"]["method"], "onNEP17Payment")
 
 
 @unittest.skipUnless(LIVE, "set N3_LIVE=1 to run live checks")

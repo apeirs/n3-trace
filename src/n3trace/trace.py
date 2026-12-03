@@ -12,6 +12,7 @@ from typing import Any
 from . import storage as storage_mod
 from .chain import ContractBook
 from .codec import b64d, b64e, format_amount, hash_to_le, le_to_address, le_to_hash
+from .fault import explain
 from .rpc import RpcError
 from .script import CallResult, DecodedScript, Unknown, decode_script
 from .tx import signer_view
@@ -651,12 +652,14 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
                     replay_raw, earlier_applied, storage_before, hash_swapped = as_own(after), n, before, swapped
 
     replay: dict[str, Any] | None = None
+    invoked = None
     if isinstance(replay_raw, RpcError):
         replay = {"error": str(replay_raw), "height": start}
     else:
         diag = replay_raw.get("diagnostics") or {}
         rnotifs = replay_raw.get("notifications") or []
-        tree = call_tree(diag.get("invokedcontracts"), book, decoded)
+        invoked = diag.get("invokedcontracts")
+        tree = call_tree(invoked, book, decoded)
         replay = {
             "height": start,
             "state": replay_raw.get("state"),
@@ -678,6 +681,7 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             replay["fault_path"] = last_entered(tree)
             replay["fault_hint"] = fault_hint(replay["exception"], replay["gasconsumed"], sysfee if at is None else None,
                                               decoded, replay["fault_path"])
+            replay["fault"] = explain(replay["exception"], invoked, script, decoded, book)
         if at is not None:
             replay["notifications"] = notifications_view(rnotifs, book)
             replay["transfers"] = transfers_view(rnotifs, book)
@@ -743,6 +747,9 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         model["fault_hint"] = fault_hint(onchain["exception"], onchain["gasconsumed"], sysfee, decoded, path)
         if path:
             model["fault_path"] = path
+        # The replay's call tree locates the FAULT only when the replay failed the same way.
+        same_fault = at is None and replay is not None and replay.get("exception") == onchain["exception"]
+        model["fault"] = explain(onchain["exception"], invoked if same_fault else None, script, decoded, book)
     return model
 
 

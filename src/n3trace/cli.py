@@ -1,4 +1,4 @@
-"""Command line interface: n3-trace tx | preview | block | disasm."""
+"""Command line interface: n3-trace tx | preview | block | faults | disasm."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 from . import __version__, render
 from .chain import ContractBook
 from .codec import b64d, b64e, to_hash
+from .fault import ScanError, progress_printer, scan
 from .preview import PreviewError, build_call, parse_signer, preview, resolve_contract
 from .rpc import RecordingRpc, ReplayRpc, Rpc, RpcError
 from .script import decode_script
@@ -105,6 +106,31 @@ def cmd_block(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_faults(args: argparse.Namespace) -> int:
+    if bool(args.blocks) == bool(args.last):
+        raise ValueError("give one of --blocks A-B or --last N")
+    rpc = _rpc(args)
+    try:
+        if args.blocks:
+            a, sep, b = args.blocks.partition("-")
+            if not sep or not a.strip().isdigit() or not b.strip().isdigit() or int(a) > int(b):
+                raise ValueError("--blocks takes A-B, two block indexes with A <= B")
+            lo, hi = int(a), int(b)
+        else:
+            if args.last < 1:
+                raise ValueError("--last takes a positive number of blocks")
+            hi = int(rpc.call("getblockcount")) - 1
+            lo = max(hi - args.last + 1, 0)
+        show = None if args.json else progress_printer()
+        m = scan(rpc, lo, hi, jobs=args.jobs, progress=show)
+        if show:
+            show("")
+    finally:
+        _save(rpc, args)
+    _emit(m, args, render.faults(m))
+    return EXIT_OK
+
+
 def cmd_disasm(args: argparse.Namespace) -> int:
     ref = _read_input(args.input).strip()
     source = "script"
@@ -194,6 +220,13 @@ def build_parser() -> argparse.ArgumentParser:
     _common(p, output=False)
     p.set_defaults(func=cmd_block)
 
+    p = sub.add_parser("faults", help="find the FAULTed transactions in a block range and group them by where and why")
+    p.add_argument("--blocks", metavar="A-B", help="block range, both ends included")
+    p.add_argument("--last", type=int, metavar="N", help="the last N blocks instead of --blocks")
+    p.add_argument("--jobs", type=int, default=3, metavar="N", help="parallel requests, one per endpoint (default 3)")
+    _common(p, output=False)
+    p.set_defaults(func=cmd_faults)
+
     p = sub.add_parser("disasm", help="NeoVM listing of a script, a transaction's entry script, or a contract")
     p.add_argument("input", help="script (hex/base64), transaction hash, contract hash/address, or native name like GasToken")
     _common(p, output=False)
@@ -205,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except (TraceError, PreviewError, TxFormatError, DisassemblyError, RpcError, ValueError, OSError) as exc:
+    except (TraceError, PreviewError, TxFormatError, DisassemblyError, RpcError, ScanError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
     except KeyError as exc:

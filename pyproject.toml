@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "n3-trace"
-version = "0.2.1"
+version = "0.3.0"
 description = "Read any Neo N3 transaction like a debugger, and preview one before you sign it, from public RPC"
 readme = "README.md"
 license = "Apache-2.0"

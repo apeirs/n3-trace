@@ -131,9 +131,9 @@ class Rpc:
 def _contract_state(st: Any) -> Any:
     if not isinstance(st, dict):
         return st
-    m = st.get("manifest") or {}
-    return {"id": st.get("id"), "hash": st.get("hash"),
-            "manifest": {k: m.get(k) for k in ("name", "supportedstandards", "abi")}}
+    m, nef = st.get("manifest") or {}, st.get("nef") or {}
+    return {"id": st.get("id"), "hash": st.get("hash"), "nef": {k: nef.get(k) for k in ("script", "tokens")},
+            "manifest": {k: m.get(k) for k in ("name", "supportedstandards", "abi", "permissions", "groups")}}
 
 
 def _slim(method: str, result: Any) -> Any:

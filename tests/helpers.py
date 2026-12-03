@@ -23,6 +23,9 @@ GASLEFT = "0x1c91c0dbd1175882b4bd0d9106bd9231a4f8380466a55cdfa71f9a92ec24de31"  
 TX_HASH = "0xbf90e984b74510579a9cb478f6ade6b0819afe87b8c8c0928e6a9c633d5254a5"  # stake id = the tx hash (12-03)
 BRIDGE = "0x8f1125f200b046562f3473fc056567c8d66631ecce2d077b4603ee037db9971e"  # bridge withdrawToken with a map arg
 SAME_BLOCK = "0xa20c19c6a1df6a04a882b7a27016ffe3892a2327603cbb6ab06f09688a6053cf"  # NEO to an account paid earlier in its block
+FAULT_RECEIVER = "0x178ac52e21b015588b9b34104d1a1be37670169d77c1467e75fea9cbb7421e6c"  # NEX transfer, receiver ABORTs (FAULT)
+FAULT_NESTED = "0x7b2c4901e3fd802144e4ea0e500d692d1cbc33ca52485fe10380611c8d504d46"  # GAS to a market that THROWs (2022 node format)
+FAULT_RANGE = (15206500, 15206599)  # mainnet blocks holding FAULT_RECEIVER and 2 transactions that HALTed
 
 SENDER = "NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq"  # sender of SWAP
 PAIR = "NcpYQyfknkSrqW1ZW6ku4LRu9h5Tt3dqGv"  # FlamingoSwapPair GAS/FTB
