@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from helpers import ASSERT_SCRIPT, DEX, GASLEFT, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, fixture_path, run_cli
+from helpers import ASSERT_SCRIPT, DEX, GASLEFT, GLOBAL, OVERPAID, PAIR, SAME_BLOCK, SENDER, SWAP, fixture_path, run_cli
 
 
 def fx(name):
@@ -40,6 +40,13 @@ class TxCommand(unittest.TestCase):
         code, out, _ = run_cli("tx", GASLEFT, *fx("tx-gasleft.json"))
         self.assertEqual(code, 0)
         self.assertIn("with the system fee as gas limit: HALT, gas 0.18556876, same as on chain", out)
+
+    def test_same_block_replay_line(self):
+        code, out, _ = run_cli("tx", SAME_BLOCK, *fx("tx-same-block.json"))
+        self.assertEqual(code, 0)
+        self.assertIn("Replay on the state after block 15,409,163 plus 1 earlier transaction of block 15,409,164: "
+                      "HALT, gas 0.00215925, same as on chain", out)
+        self.assertNotIn("not applied", out)
 
     def test_limits(self):
         _, out, _ = run_cli("tx", DEX, "--tree-lines", "5", "--storage-rows", "3", *fx("tx-dex.json"))

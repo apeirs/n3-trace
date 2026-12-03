@@ -2,8 +2,8 @@
 
 import unittest
 
-from helpers import (BRIDGE, DEX, GAS_TRANSFER, GASLEFT, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, TWO_SIGNERS, TX_HASH,
-                     replay)
+from helpers import (BRIDGE, DEX, GAS_TRANSFER, GASLEFT, GLOBAL, OVERPAID, PAIR, SAME_BLOCK, SENDER, SWAP, TWO_SIGNERS,
+                     TX_HASH, replay)
 
 from n3trace.trace import TraceError, block_summary, gas, trace_tx
 
@@ -157,6 +157,52 @@ class OwnTxHash(unittest.TestCase):
         tampered = [dict(n) for n in onchain]
         tampered[0] = dict(tampered[0], eventname="Other")
         self.assertFalse(_own_tx_hash(raw, tampered, TX_HASH)[1])
+
+
+class SameBlock(unittest.TestCase):
+    """An earlier transaction of the block sent NEO to the recipient and paid its GAS bonus there; replayed alone on
+    block H-1, the transfer pays that bonus again (one more GasToken.Transfer). Replayed after it, it matches."""
+
+    EARLIER = "0xaa31aa5174d9511032c2b48dc1a5d2cc5640f69dd2974c6447dc04b07d64962c"
+    TO = "NdJbpKzsxT3UtHDDQnfgMWemsvuh7Tj64J"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = trace_tx(replay("tx-same-block.json"), SAME_BLOCK)
+
+    def test_matches_after_the_earlier_transaction(self):
+        r = self.m["replay"]
+        self.assertEqual(self.m["block"]["position"], 1)
+        self.assertTrue(r["matches"], r["match"])
+        self.assertEqual(r["earlier_in_block"], 1)
+        self.assertEqual(r["gasconsumed"], 215925)
+        self.assertEqual(r["height"], 15409163)
+        self.assertEqual(self.m["warnings"], [])
+
+    def test_only_this_transactions_part(self):
+        r = self.m["replay"]
+        self.assertEqual(r["tree"][0]["name"], "entry script")
+        self.assertEqual([(c["name"], c.get("method")) for c in r["tree"][0]["calls"]], [("NeoToken", "transfer")])
+        self.assertEqual(len(r["storage"]), 4)
+        # The recipient's NEO record before this transaction is the one the earlier transaction left (height H).
+        row = next(x for x in r["storage"] if x["name"] == "NeoToken" and self.TO[:20] in x["key_text"])
+        self.assertIn("629949, 15409164", row["before_text"])
+        self.assertEqual(row["delta"], {"0": 10800})
+        supply = next(x for x in r["storage"] if x["name"] == "GasToken" and x["key_text"] == "totalSupply")
+        self.assertEqual(supply["delta"], 128520)
+
+    def test_refused_when_the_prefix_differs_from_the_chain(self):
+        import json
+
+        rpc = replay("tx-same-block.json")
+        key = json.dumps(["getapplicationlog", [self.EARLIER]], sort_keys=True, separators=(",", ":"))
+        log = json.loads(json.dumps(rpc.tape[key]))
+        log["executions"][0]["notifications"][0]["eventname"] = "Other"
+        rpc.tape[key] = log
+        m = trace_tx(rpc, SAME_BLOCK)
+        self.assertFalse(m["replay"]["matches"])
+        self.assertNotIn("earlier_in_block", m["replay"])
+        self.assertTrue(any("1 earlier transaction(s) in block 15409164 ran first" in w for w in m["warnings"]))
 
 
 class Divergent(unittest.TestCase):

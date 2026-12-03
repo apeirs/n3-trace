@@ -213,6 +213,8 @@ def transaction(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40)
         else:
             where = "the latest state" if r["height"] is None else f"the state after block {r['height']:,}"
             limit = " with the system fee as gas limit" if r.get("gas_limit") is not None else ""
+            if r.get("earlier_in_block"):
+                limit += f" plus {plural(r['earlier_in_block'], 'earlier transaction')} of block {m['block']['index']:,}"
             if r.get("tx_hash_substituted"):
                 limit += " (its stand-in tx hash replaced by the real one)"
             line = f"Replay on {where}{limit}: {r['state']}, gas {g(r['gasconsumed'])}"

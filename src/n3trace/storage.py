@@ -100,12 +100,15 @@ def _delta(before: bytes | None, after: bytes | None, state: str | None) -> Any:
     return na - nb if nb is not None and na is not None and na != nb else None
 
 
-def collect(rpc: Any, book: Any, changes: list[dict[str, Any]], before_height: int | None) -> list[dict[str, Any]]:
+def collect(rpc: Any, book: Any, changes: list[dict[str, Any]], before_height: int | None,
+            known: dict[str, bytes | None] | None = None) -> list[dict[str, Any]]:
     """Enrich NeoGo `storagechanges` with contract names, readable keys and the value before the change.
 
     `before_height` is the block whose state the execution started from (H-1 for a replayed tx). When it is None
-    (a preview against the latest state) the previous value is read from the current state instead.
+    (a preview against the latest state) the previous value is read from the current state instead. `known` gives
+    values before by raw (base64) key, for keys an earlier part of the same invocation wrote.
     """
+    known = known or {}
     rows: list[dict[str, Any]] = []
     for ch in changes or []:
         full = b64d(ch.get("key") or "")
@@ -124,13 +127,14 @@ def collect(rpc: Any, book: Any, changes: list[dict[str, Any]], before_height: i
                 "key": "0x" + key.hex(),
                 "key_text": key_text(key, c.name if c and c.native else None),
                 "_key": key,
+                "_raw": ch.get("key"),
                 "_after": after,
             }
         )
     rows.sort(key=lambda r: (r["name"].lower(), r["contract_id"], r["_key"]))
     # Previous values for Changed/Deleted keys, read from the starting state.
-    need = [r for r in rows if r["state"] in ("Changed", "Deleted") and r["contract"]]
-    before: dict[int, bytes | None] = {}
+    before: dict[int, bytes | None] = {id(r): known[r["_raw"]] for r in rows if r["_raw"] in known}
+    need = [r for r in rows if r["state"] in ("Changed", "Deleted") and r["contract"] and id(r) not in before]
     if need:
         root = None
         if before_height is not None:
@@ -152,6 +156,7 @@ def collect(rpc: Any, book: Any, changes: list[dict[str, Any]], before_height: i
         b = before.get(id(r)) if r["state"] in ("Changed", "Deleted") else None
         a = r.pop("_after")
         r.pop("_key")
+        r.pop("_raw")
         r["before"] = "0x" + b.hex() if b is not None else None
         r["after"] = "0x" + a.hex() if a is not None else None
         r["before_text"] = storage_value_text(b, book) if b is not None else ("-" if r["state"] == "Added" else "?")

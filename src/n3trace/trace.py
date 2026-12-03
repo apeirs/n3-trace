@@ -458,6 +458,76 @@ def _gas_limited_replay(rpc: Any, start: int, script: bytes, signers: list[dict[
     return out
 
 
+_CLEAR = b"\x49"
+MAX_EARLIER = 20  # earlier transactions of the block worth replaying first; more would load the public nodes
+
+
+def _after_earlier(rpc: Any, start: int, earlier: list[str], script: bytes,
+                   signers: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, bytes | None], int] | None:
+    """Replay `script` after the transactions that ran before it in the same block.
+
+    A replay starts from the state after the previous block, so it misses what earlier transactions of the block
+    changed (a NEO transfer earlier in the block pays the account's GAS bonus there, and the replay pays it again).
+    Their entry scripts, each followed by CLEAR, run in front of this one in a single invocation, with their signers
+    added. A second invocation runs that prefix alone; it must HALT with exactly the notifications the earlier
+    transactions emitted on chain, or nothing is used. This script's part is then cut out: the notifications after
+    the prefix's, the gas minus the prefix's, the calls after the prefix's, and the storage writes measured against
+    the state the prefix left (returned as the values before, by key). FAULTed earlier transactions changed nothing
+    but fees and are left out. Returns (result, values before, transactions applied) or None.
+    """
+    if not earlier or len(earlier) > MAX_EARLIER:
+        return None
+    try:
+        res = rpc.batch([(m, [h, True] if m == "getrawtransaction" else [h]) for h in earlier
+                         for m in ("getrawtransaction", "getapplicationlog")])
+        prefix, expect, applied = b"", [], 0
+        all_signers = [dict(s) for s in signers]
+        for etx, elog in zip(res[0::2], res[1::2]):
+            ex = next(e for e in elog["executions"] if e.get("trigger") == "Application")
+            if ex.get("vmstate") != "HALT":
+                continue
+            prefix += b64d(etx["script"]) + _CLEAR
+            expect += ex.get("notifications") or []
+            applied += 1
+            for s in etx.get("signers") or []:
+                if all(x.get("account") != s.get("account") for x in all_signers):
+                    all_signers.append(dict(s))
+        if not applied:
+            return None
+        pre, out = rpc.batch([("invokescripthistoric", [start, b64e(prefix), all_signers, True]),
+                              ("invokescripthistoric", [start, b64e(prefix + script), all_signers, True])])
+        pre_notifs = pre.get("notifications") or []
+        notifs = out.get("notifications") or []
+        k = len(pre_notifs)
+        if pre.get("state") != "HALT" or not _same_notifs(pre_notifs, expect) or not _same_notifs(notifs[:k], pre_notifs):
+            return None
+        pdiag, diag = pre.get("diagnostics") or {}, dict(out.get("diagnostics") or {})
+        roots = diag.get("invokedcontracts") or []
+        skip = len(((pdiag.get("invokedcontracts") or [{}])[0]).get("call") or [])
+        if roots:
+            diag["invokedcontracts"] = [dict(roots[0], call=(roots[0].get("call") or [])[skip:])] + roots[1:]
+        by_key = {c.get("key"): c for c in pdiag.get("storagechanges") or []}
+        changes, before = [], {}
+        for c in diag.get("storagechanges") or []:
+            p = by_key.get(c.get("key"))
+            if p is None:
+                changes.append(c)
+                continue
+            if p.get("state") == c.get("state") and p.get("value") == c.get("value"):
+                continue  # written by an earlier transaction only
+            had, has = p.get("state") != "Deleted", c.get("state") != "Deleted"
+            if not had and not has:
+                continue
+            changes.append(dict(c, state="Changed" if had and has else "Added" if has else "Deleted"))
+            before[c.get("key")] = b64d(p["value"]) if had else None
+        diag["storagechanges"] = changes
+        out = dict(out, notifications=notifs[k:], diagnostics=diag,
+                   gasconsumed=int(out["gasconsumed"]) - int(pre["gasconsumed"]))
+    except (RpcError, KeyError, IndexError, TypeError, ValueError, AttributeError, StopIteration):
+        return None
+    return out, before, applied
+
+
 def _native(book: ContractBook, name: str) -> str | None:
     book.load_natives()
     for h, c in list(book._by_hash.items()):
@@ -545,11 +615,24 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         fees["verification_fee"] = netfee - size * fee_per_byte
 
     gas_limited = hash_swapped = False
+    earlier_applied = 0
+    storage_before: dict[str, bytes | None] | None = None
     if start is not None and at is None and execu is not None and isinstance(replay_raw, dict):
         def same(raw: dict[str, Any]) -> bool:
             return (raw.get("state") == execu.get("vmstate")
                     and int(raw.get("gasconsumed") or 0) == int(execu.get("gasconsumed") or 0)
                     and _same_notifs(raw.get("notifications") or [], onchain_notifs))
+
+        def as_own(raw: dict[str, Any]) -> dict[str, Any]:
+            """Same execution as on chain from a prefixed script: show it as the transaction's own script ran it."""
+            plain_root = ((replay_raw.get("diagnostics") or {}).get("invokedcontracts") or [{}])[0].get("hash")
+            diag = dict(raw.get("diagnostics") or {})
+            if plain_root and diag.get("invokedcontracts"):
+                diag["invokedcontracts"] = [dict(diag["invokedcontracts"][0], hash=plain_root)] + diag["invokedcontracts"][1:]
+            raw = dict(raw, diagnostics=diag)
+            if raw.get("exception"):
+                raw["exception"] = execu.get("exception")  # instruction offsets of the unprefixed script
+            return raw
 
         replay_raw, hash_swapped = _own_tx_hash(replay_raw, onchain_notifs, txid)
         if not same(replay_raw):
@@ -558,15 +641,14 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             if limited is not None:
                 limited, swapped = _own_tx_hash(limited, onchain_notifs, txid)
             if limited is not None and same(limited):
-                # Same execution as on chain: show it, as the transaction's own script ran it.
-                plain_root = ((replay_raw.get("diagnostics") or {}).get("invokedcontracts") or [{}])[0].get("hash")
-                diag = dict(limited.get("diagnostics") or {})
-                if plain_root and diag.get("invokedcontracts"):
-                    diag["invokedcontracts"] = [dict(diag["invokedcontracts"][0], hash=plain_root)] + diag["invokedcontracts"][1:]
-                limited["diagnostics"] = diag
-                if limited.get("exception"):
-                    limited["exception"] = execu.get("exception")  # instruction offsets of the unprefixed script
-                replay_raw, gas_limited, hash_swapped = limited, True, swapped
+                replay_raw, gas_limited, hash_swapped = as_own(limited), True, swapped
+        if not same(replay_raw) and position:
+            got = _after_earlier(rpc, start, hashes[:position], script, signers_rpc)
+            if got is not None:
+                after, before, n = got
+                after, swapped = _own_tx_hash(after, onchain_notifs, txid)
+                if same(after):
+                    replay_raw, earlier_applied, storage_before, hash_swapped = as_own(after), n, before, swapped
 
     replay: dict[str, Any] | None = None
     if isinstance(replay_raw, RpcError):
@@ -583,8 +665,11 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             "tree": tree,
             "contract_calls": max(tree_count(tree) - len(tree), 0),
             "depth": max(tree_depth(tree) - 1, 0),
-            "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], start) if with_storage else None,
+            "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], start, storage_before)
+            if with_storage else None,
         }
+        if earlier_applied:
+            replay["earlier_in_block"] = earlier_applied
         if gas_limited:
             replay["gas_limit"] = sysfee
         if hash_swapped:
@@ -627,7 +712,7 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         if "gas" in diff and onchain is not None:
             diff[diff.index("gas")] = f"gas ({replay['gasconsumed'] - onchain['gasconsumed']:+,} datoshi)"
         warnings.append(f"the replay differs from the chain in {', '.join(diff)}: " + "; ".join(why))
-    elif position and at is None:
+    elif position and at is None and not earlier_applied:
         warnings.append(f"replayed on the state after block {height - 1}; {position} earlier transaction(s) in this block are not applied")
 
     model: dict[str, Any] = {
