@@ -11,10 +11,11 @@ from typing import Any
 
 from . import storage as storage_mod
 from .chain import ContractBook
-from .codec import b64d, format_amount, hash_to_le, le_to_address, le_to_hash
+from .codec import b64d, b64e, format_amount, hash_to_le, le_to_address, le_to_hash
 from .rpc import RpcError
 from .script import CallResult, DecodedScript, Unknown, decode_script
 from .tx import signer_view
+from .vm import syscall_id
 from .values import _printable, item_value, jsonable, render, typed_json
 
 GAS_DECIMALS = 8
@@ -345,6 +346,44 @@ def _same_notifs(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> bool:
 
 
 # -- one transaction ------------------------------------------------------------------------------------------------
+_GASLEFT = b"\x41" + syscall_id("System.Runtime.GasLeft")  # SYSCALL System.Runtime.GasLeft
+_BURNGAS = b"\x41" + syscall_id("System.Runtime.BurnGas")
+
+
+def _burn_prefix(keep: int) -> bytes:
+    """GasLeft - keep, burned: the script after this prefix starts with `keep` minus the prefix's own cost left."""
+    return _GASLEFT + b"\x03" + keep.to_bytes(8, "little", signed=True) + b"\x9f" + _BURNGAS  # PUSHINT64, SUB
+
+
+def _gas_limited_replay(rpc: Any, start: int, script: bytes, signers: list[dict[str, Any]], sysfee: int) -> dict[str, Any] | None:
+    """Replay `script` with the transaction's own gas limit (its system fee) instead of the node's MaxGasInvoke.
+
+    On chain a transaction runs with GasLeft = sysfee; a test invocation starts with the node's limit (30 GAS on the
+    COZ nodes). Contracts that read System.Runtime.GasLeft (FlamingoBroker pads every order to a minimum gas use, but
+    only when enough gas is left) then take another path. An entry script prefix burns the difference, so the original
+    script starts with exactly `sysfee` left; the prefix and the burned gas are subtracted from the gas reported.
+    Costs are measured, not assumed: probe 1 is the prefix with a known keep value followed by GasLeft, probe 2 is
+    GasLeft alone (its cost, and the node's limit). Probe 2 rides in the replay's batch, so it measures the same node.
+    """
+    k0 = 10**7
+    try:
+        a, b = rpc.batch([("invokescripthistoric", [start, b64e(_burn_prefix(k0) + _GASLEFT), signers]),
+                          ("invokescripthistoric", [start, b64e(_GASLEFT), signers])])
+        c_gl = int(b["gasconsumed"])
+        prefix_cost = k0 - c_gl - int(a["stack"][0]["value"])
+        limit = int(b["stack"][0]["value"]) + c_gl
+        if a.get("state") != "HALT" or prefix_cost <= 0 or limit <= sysfee + prefix_cost + c_gl:
+            return None
+        out, probe = rpc.batch([("invokescripthistoric", [start, b64e(_burn_prefix(sysfee + prefix_cost) + script), signers, True]),
+                                ("invokescripthistoric", [start, b64e(_GASLEFT), signers])])
+        limit = int(probe["stack"][0]["value"]) + int(probe["gasconsumed"])
+        out = dict(out)
+        out["gasconsumed"] = int(out["gasconsumed"]) - (limit - sysfee)
+    except (RpcError, KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return None
+    return out
+
+
 def _native(book: ContractBook, name: str) -> str | None:
     book.load_natives()
     for h, c in list(book._by_hash.items()):
@@ -431,6 +470,26 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         fees["size_fee"] = size * fee_per_byte
         fees["verification_fee"] = netfee - size * fee_per_byte
 
+    gas_limited = False
+    if start is not None and at is None and execu is not None and isinstance(replay_raw, dict) and not (
+        replay_raw.get("state") == execu.get("vmstate")
+        and int(replay_raw.get("gasconsumed") or 0) == int(execu.get("gasconsumed") or 0)
+        and _same_notifs(replay_raw.get("notifications") or [], onchain_notifs)
+    ):
+        limited = _gas_limited_replay(rpc, start, script, signers_rpc, sysfee)
+        if limited is not None and limited.get("state") == execu.get("vmstate") and limited["gasconsumed"] == int(
+            execu.get("gasconsumed") or 0
+        ) and _same_notifs(limited.get("notifications") or [], onchain_notifs):
+            # Same execution as on chain: show it, as the transaction's own script ran it.
+            plain_root = ((replay_raw.get("diagnostics") or {}).get("invokedcontracts") or [{}])[0].get("hash")
+            diag = dict(limited.get("diagnostics") or {})
+            if plain_root and diag.get("invokedcontracts"):
+                diag["invokedcontracts"] = [dict(diag["invokedcontracts"][0], hash=plain_root)] + diag["invokedcontracts"][1:]
+            limited["diagnostics"] = diag
+            if limited.get("exception"):
+                limited["exception"] = execu.get("exception")  # instruction offsets of the unprefixed script
+            replay_raw, gas_limited = limited, True
+
     replay: dict[str, Any] | None = None
     if isinstance(replay_raw, RpcError):
         replay = {"error": str(replay_raw), "height": start}
@@ -448,6 +507,8 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             "depth": max(tree_depth(tree) - 1, 0),
             "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], start) if with_storage else None,
         }
+        if gas_limited:
+            replay["gas_limit"] = sysfee
         if replay["state"] != "HALT":
             replay["fault_path"] = last_entered(tree)
             replay["fault_hint"] = fault_hint(replay["exception"], replay["gasconsumed"], sysfee if at is None else None,

@@ -19,6 +19,7 @@ DEX = "0x5dee5c13fb8a79424b1424fa7d64e24794ec3952b1d895ff94216ab7ec728253"  # Fl
 TWO_SIGNERS = "0xa69312e794980a8549c1394a1e1dd618120d9607d8c2ef21538fa1359911e4d7"  # NEO transfer, 2 signers
 GLOBAL = "0x27b9ce06871a0a150824f5a9ed17895f1f7a4dcc5358ab63dffa81c7e07257ea"  # signer with Global scope
 OVERPAID = "0xc36b928eda0ba7b5be25f283f8515bd07c0289f539a234e114885a91f2cceafe"  # sysfee 25x the gas used
+GASLEFT = "0x1c91c0dbd1175882b4bd0d9106bd9231a4f8380466a55cdfa71f9a92ec24de31"  # FlamingoBroker reads GasLeft (12-03)
 BRIDGE = "0x8f1125f200b046562f3473fc056567c8d66631ecce2d077b4603ee037db9971e"  # bridge withdrawToken with a map arg
 
 SENDER = "NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq"  # sender of SWAP

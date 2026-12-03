@@ -212,7 +212,8 @@ def transaction(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40)
             o.head(f"Replay: not available ({cut(r['error'], 140)})")
         else:
             where = "the latest state" if r["height"] is None else f"the state after block {r['height']:,}"
-            line = f"Replay on {where}: {r['state']}, gas {g(r['gasconsumed'])}"
+            limit = " with the system fee as gas limit" if r.get("gas_limit") is not None else ""
+            line = f"Replay on {where}{limit}: {r['state']}, gas {g(r['gasconsumed'])}"
             if "matches" in r:
                 line += ", same as on chain" if r["matches"] else ", DIFFERENT from the chain (" + ", ".join(
                     k for k, ok in r["match"].items() if not ok) + ")"

@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from helpers import ASSERT_SCRIPT, DEX, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, fixture_path, run_cli
+from helpers import ASSERT_SCRIPT, DEX, GASLEFT, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, fixture_path, run_cli
 
 
 def fx(name):
@@ -35,6 +35,11 @@ class TxCommand(unittest.TestCase):
         self.assertIn("!!", run_cli("tx", GLOBAL, *fx("tx-global.json"))[1])
         self.assertIn("25x", run_cli("tx", OVERPAID, *fx("tx-overpaid.json"))[1])
         self.assertIn("+47,822 datoshi", run_cli("tx", DEX, *fx("tx-dex.json"))[1])
+
+    def test_gas_limited_replay_line(self):
+        code, out, _ = run_cli("tx", GASLEFT, *fx("tx-gasleft.json"))
+        self.assertEqual(code, 0)
+        self.assertIn("with the system fee as gas limit: HALT, gas 0.18556876, same as on chain", out)
 
     def test_limits(self):
         _, out, _ = run_cli("tx", DEX, "--tree-lines", "5", "--storage-rows", "3", *fx("tx-dex.json"))

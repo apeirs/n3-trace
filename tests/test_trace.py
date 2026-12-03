@@ -2,7 +2,7 @@
 
 import unittest
 
-from helpers import BRIDGE, DEX, GAS_TRANSFER, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, TWO_SIGNERS, replay
+from helpers import BRIDGE, DEX, GAS_TRANSFER, GASLEFT, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, TWO_SIGNERS, replay
 
 from n3trace.trace import TraceError, block_summary, gas, trace_tx
 
@@ -101,7 +101,31 @@ class SwapAtLatest(unittest.TestCase):
                         (r["exception"] or "").lower())
 
 
+class GasLimit(unittest.TestCase):
+    """Contracts that read GasLeft: the replay needs the transaction's gas limit (its sysfee), not the node's 30 GAS."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = trace_tx(replay("tx-gasleft.json"), GASLEFT)
+
+    def test_replays_exactly_with_sysfee_as_limit(self):
+        r = self.m["replay"]
+        self.assertTrue(r["matches"], r["match"])
+        self.assertEqual(r["gas_limit"], self.m["fees"]["sysfee"])
+        self.assertEqual(r["gasconsumed"], self.m["onchain"]["gasconsumed"])
+        self.assertFalse(any("differs" in w for w in self.m["warnings"]))
+
+    def test_tree_is_the_transactions_own(self):
+        r = self.m["replay"]
+        self.assertEqual(r["tree"][0]["name"], "entry script")
+        self.assertEqual(r["tree"][0]["calls"][0]["name"], "FlamingoConvert")
+        self.assertEqual(r["tree"][0]["calls"][0]["method"], "standardConvert")
+        self.assertGreater(r["contract_calls"], 100)
+        self.assertTrue(any(row["name"] == "FlamingoBroker" for row in r["storage"]))
+
+
 class Divergent(unittest.TestCase):
+    # Recorded before the gas-limited replay existed: the tape has no answer for it, as with a node that refuses it.
     def test_gas_difference_is_reported(self):
         m = trace_tx(replay("tx-dex.json"), DEX)
         r = m["replay"]
