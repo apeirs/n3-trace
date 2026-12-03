@@ -63,8 +63,8 @@ class Contract:
         return same[0] if len(same) == 1 else None
 
     def method_at(self, offset: int) -> tuple[str, int] | None:
-        """The ABI method whose code holds `offset`: the one starting last at or before it (private helpers the
-        compiler placed after a public method count as that method's code)."""
+        """The ABI method starting last at or before `offset` (its code holds `offset` unless a private function
+        the compiler placed after it does)."""
         best = None
         for (name, _n), meta in self.methods.items():
             o = meta.get("offset")

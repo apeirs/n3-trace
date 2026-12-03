@@ -47,6 +47,16 @@ def _instr_at(script: bytes | None, offset: int) -> tuple[list[Instr], int] | No
     return None
 
 
+def _function_at(c: Contract, inits: list[int], offset: int) -> tuple[str | None, int] | None:
+    """(ABI method or None, start) of the function holding `offset`. Functions start at an ABI offset or, for the
+    compiler's private ones, at an INITSLOT (one without arguments or locals has none and is not told apart)."""
+    m = c.method_at(offset)
+    start = max((o for o in inits if o <= offset), default=-1)
+    if m and m[1] >= start:
+        return m
+    return (None, start) if start >= 0 else None
+
+
 def _active_path(invoked: list[dict[str, Any]]) -> list[str]:
     """Hashes along the last call at each level, from the entry script down."""
     out: list[str] = []
@@ -98,9 +108,16 @@ def locate(exception: str | None, invoked: list[dict[str, Any]] | None, entry: b
     if op == "SYSCALL":
         loc["syscall"] = SYSCALLS.get(ins[i].operand)
     if c is not None:
-        m = c.method_at(offset)
-        if m:
-            loc["method"], loc["method_offset"] = m
+        inits = [x.offset for x in ins if x.name == "INITSLOT"]
+        fn = _function_at(c, inits, offset)
+        if fn and fn[0]:
+            loc["method"], loc["method_offset"] = fn
+        elif fn:
+            loc["function_offset"] = fn[1]  # a function the ABI does not list: name the one method that calls it
+            refs = {(_function_at(c, inits, x.offset) or (None,))[0] for x in ins
+                    if x.name in ("CALL", "CALL_L", "PUSHA") and x.jump_target() == fn[1]}
+            if len(refs) == 1 and None not in refs:
+                loc["called_from"] = refs.pop()
     elif decoded is not None:
         before = [x for x in decoded.calls if x.offset <= offset]
         if before:
@@ -223,13 +240,24 @@ def explain(exception: str | None, invoked: list[dict[str, Any]] | None, entry: 
     return loc
 
 
+def _who(f: dict[str, Any]) -> str:
+    """`Contract.method`, or `Contract.caller > function at N` / `Contract, function at N` for one the ABI does not list."""
+    if f.get("method"):
+        return f"{f['name']}.{f['method']}"
+    if "function_offset" not in f:
+        return f"{f['name']}.?"
+    if f.get("called_from"):
+        return f"{f['name']}.{f['called_from']} > function at {f['function_offset']}"
+    return f"{f['name']}, function at {f['function_offset']}"
+
+
 def where_text(f: dict[str, Any]) -> str:
     """`Contract.method (0x…) at instruction N (OP)` for one located FAULT."""
     if f.get("contract") is None:
         who = "entry script" + (f", after call #{f['entry_call']}" if f.get("entry_call") else "")
     else:
         h = f["contract"]
-        who = f"{f['name']}.{f.get('method') or '?'} ({h[:10]}…{h[-4:]})"
+        who = f"{_who(f)} ({h[:10]}…{h[-4:]})"
     op = f["opcode"] + (f" {f['syscall']}" if f.get("syscall") else "")
     also = f"; {f['also']} other contract(s) on the call path have the same opcode there" if f.get("also") else ""
     if f.get("direct_only"):
@@ -320,7 +348,7 @@ def scan(rpc: Any, lo: int, hi: int, jobs: int = 3, progress: Callable[[str], No
         detail = why.get("event") or (f"{why.get('callee')}.{why.get('method')}" if kind == "permission" else
                                       loc.get("message") or f["exception"] or "?")
         if loc.get("contract"):
-            where = f"{loc['name']}.{loc.get('method') or '?'}"
+            where = _who(loc)
         else:
             where = "entry script" if loc else "not located: " + (", ".join(f["calls"]) or "no calls")
         g = groups.setdefault((loc.get("contract"), where, kind, detail), {

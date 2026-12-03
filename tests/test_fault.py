@@ -99,6 +99,18 @@ class Locate(unittest.TestCase):
         exc = f"at instruction {NOTIFY_AT} (SYSCALL): failed native call: at instruction 77 (THROW): boom"
         self.assertEqual(locate(exc, TREE, ENTRY, None, self.book)["offset"], NOTIFY_AT)  # inner unknown: outer
 
+    def test_private_function(self):
+        # go: CALL +3, RET | private function at 3: INITSLOT 0 0, PUSHF, ASSERT, RET | pub: RET (ABI offset 9)
+        code = op("CALL") + b"\x03" + op("RET") + op("INITSLOT") + b"\x00\x00" + op("PUSHF") + op("ASSERT") + op("RET") + \
+            op("RET")
+        book = Book(state(A, "Helper", code, [("go", 0), ("pub", 9)]))
+        tree = [{"hash": TREE[0]["hash"], "call": [{"hash": A}]}]
+        f = locate("at instruction 7 (ASSERT): ASSERT failed", tree, ENTRY, None, book)
+        self.assertEqual((f.get("method"), f["function_offset"], f["called_from"]), (None, 3, "go"))
+        self.assertEqual(where_text(f), "Helper.go > function at 3 (0x11111111…1111) at instruction 7 (ASSERT)")
+        f = locate("at instruction 9 (RET): odd", tree, ENTRY, None, book)
+        self.assertEqual(f["method"], "pub")
+
     def test_no_match_is_none(self):
         self.assertIsNone(locate("at instruction 999 (THROW): unhandled exception", TREE, ENTRY, None, self.book))
 
@@ -165,9 +177,11 @@ class MainnetFault(unittest.TestCase):
         cls.m = trace_tx(replay("tx-fault-receiver.json"), FAULT_RECEIVER)
 
     def test_located_in_the_receiver(self):
+        # onNEP17Payment (offset 886) reaches the ABORT in a private function at 1406 through CALLA (PUSHA 1406)
         f = self.m["fault"]
-        self.assertEqual((f["contract"], f["name"], f["method"], f["offset"], f["opcode"]),
-                         (NEX_SWAP, "NEX Swap to Polygon contract", "onNEP17Payment", 1430, "ABORT"))
+        self.assertEqual((f["contract"], f["name"], f["called_from"], f["function_offset"], f["offset"], f["opcode"]),
+                         (NEX_SWAP, "NEX Swap to Polygon contract", "onNEP17Payment", 1406, 1430, "ABORT"))
+        self.assertNotIn("method", f)
         self.assertEqual(f["message"], "ABORT")
         self.assertNotIn("cause", f)  # a plain ABORT: shown raw, no guess
 
@@ -178,8 +192,8 @@ class MainnetFault(unittest.TestCase):
     def test_text(self):
         code, out, _ = run_cli("tx", FAULT_RECEIVER, "--replay", fixture_path("tx-fault-receiver.json"))
         self.assertEqual(code, 3)
-        self.assertIn("faulted in: NEX Swap to Polygon contract.onNEP17Payment (0x3b4e98dc…5b44) at instruction 1430 "
-                      "(ABORT)", out)
+        self.assertIn("faulted in: NEX Swap to Polygon contract.onNEP17Payment > function at 1406 (0x3b4e98dc…5b44) at "
+                      "instruction 1430 (ABORT)", out)
         self.assertNotIn("last contract entered", out)
 
 
@@ -189,7 +203,8 @@ class MainnetNestedFault(unittest.TestCase):
         m = trace_tx(replay("tx-fault-nested.json"), FAULT_NESTED)
         self.assertIn("failed native call", m["onchain"]["exception"])
         f = m["fault"]
-        self.assertEqual((f["name"], f["method"], f["offset"], f["opcode"]), ("TTMMarket", "onNEP17Payment", 3849, "THROW"))
+        self.assertEqual((f["name"], f["called_from"], f["function_offset"], f["offset"], f["opcode"]),
+                         ("TTMMarket", "onNEP17Payment", 3724, 3849, "THROW"))
         self.assertEqual(f["message"], 'unhandled exception: "This trade has been completed."')
         self.assertNotIn("cause", f)
 
@@ -201,7 +216,7 @@ class FaultScan(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("FAULTed transactions in blocks 15,206,500-15,206,599 (100 blocks", out)
         self.assertIn("3 transactions, 1 FAULTed", out)
-        self.assertIn("1  NEX Swap to Polygon contract.onNEP17Payment  [exception]", out)
+        self.assertIn("1  NEX Swap to Polygon contract.onNEP17Payment > function at 1406  [exception]", out)
         self.assertIn(f"e.g. {FAULT_RECEIVER}", out)
 
     def test_json_groups(self):

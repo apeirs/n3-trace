@@ -35,7 +35,7 @@ class Mainnet(unittest.TestCase):
     def test_faults_scan(self):
         m = scan(self.rpc, *FAULT_RANGE)
         self.assertEqual([f["hash"] for f in m["faulted"]], [FAULT_RECEIVER])
-        self.assertEqual(m["faulted"][0]["fault"]["method"], "onNEP17Payment")
+        self.assertEqual(m["faulted"][0]["fault"]["called_from"], "onNEP17Payment")
 
 
 @unittest.skipUnless(LIVE, "set N3_LIVE=1 to run live checks")
