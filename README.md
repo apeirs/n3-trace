@@ -126,6 +126,10 @@ Things to notice:
 - `same as on chain` means the replay on the state after block H-1 produced the same VM state, the same gas to
   the datoshi and the same notifications as the real execution. Only then are the tree and the storage writes
   shown as the transaction's own.
+- On chain a transaction runs with its system fee as the gas limit; a test invocation gets the node's limit (30 GAS
+  on the COZ nodes). Contracts that read `GasLeft` can then take another path. When the plain replay differs,
+  n3-trace replays again with the system fee as the limit and says so: `Replay on the state after block … with the
+  system fee as gas limit: …, same as on chain`.
 - Storage keys are labelled: native prefixes by name (`balance[N…]`), text keys as text, `prefix + account`
   layouts as addresses.
 - Struct values get a delta per field. `unchanged:` marks a write of the value that was already there, which
@@ -226,24 +230,25 @@ Transaction 0x27b9ce06871a0a150824f5a9ed17895f1f7a4dcc5358ab63dffa81c7e07257ea
   HALT  block 14,825,476 (tx 1 of 1)  2026-11-12 05:00:18Z
   sender NUWq8bh6HcctnSW4ag8JJKE7438AcstUMT   size 294 B   valid until block 14,831,233
   fees 0.21 GAS = system 0.2 (used 0.18836817) + network 0.01 (size 294 B x 20 = 0.0000588, verification 0.0099412)
-  ! the replay differs from the chain in gas (+47,822 datoshi): contracts that read the block time, randomness or the transaction itself can take another path
 
 Signers (1)
   1. NUWq8bh6HcctnSW4ag8JJKE7438AcstUMT  Global  single signature
      !! Global scope: every contract this transaction reaches, directly or through other contracts, can act with this signature (move its tokens, change its votes). Wallets should never need it.
 ```
 
-A replay that does not match the chain is never passed off as the transaction's own trace:
+A replay that does not match the chain is never passed off as the transaction's own trace. Here an earlier
+transaction in the same block had already sent NEO to the same recipient, which paid out its GAS bonus on chain;
+the replay runs without that transaction and pays the bonus again:
 
 ```
-$ n3-trace tx 0x5dee5c13fb8a79424b1424fa7d64e24794ec3952b1d895ff94216ab7ec728253
-Transaction 0x5dee5c13fb8a79424b1424fa7d64e24794ec3952b1d895ff94216ab7ec728253
-  HALT  block 14,829,212 (tx 1 of 1)  2026-11-12 08:14:24Z
-  sender NUWq8bh6HcctnSW4ag8JJKE7438AcstUMT   size 345 B   valid until block 14,829,391
-  fees 0.16417931 GAS = system 0.16378247 (used 0.16168264) + network 0.00039684 (size 345 B x 20 = 0.000069, verification 0.00032784)
-  ! the replay differs from the chain in gas (+47,822 datoshi): contracts that read the block time, randomness or the transaction itself can take another path
+$ n3-trace tx 0xa20c19c6a1df6a04a882b7a27016ffe3892a2327603cbb6ab06f09688a6053cf
+Transaction 0xa20c19c6a1df6a04a882b7a27016ffe3892a2327603cbb6ab06f09688a6053cf
+  HALT  block 15,409,164 (tx 2 of 3)  2026-12-03 09:00:03Z
+  sender NarkT1LVnkoW1smkjWsq9BHRyWmGfAWB6W   size 246 B   valid until block 15,414,922
+  fees 0.00253629 GAS = system 0.00215925 (used 0.00215925) + network 0.00037704 (size 246 B x 20 = 0.0000492, verification 0.00032784)
+  ! the replay differs from the chain in notifications: 1 earlier transaction(s) in block 15409164 ran first on chain but not in the replay
 …
-Replay on the state after block 14,829,211: HALT, gas 0.16216086, DIFFERENT from the chain (gas)
+Replay on the state after block 15,409,163: HALT, gas 0.00215925, DIFFERENT from the chain (notifications)
 ```
 
 A system fee far above the gas used gets a warning, because N3 burns the unused part:
@@ -287,6 +292,7 @@ $ n3-trace disasm 0x45221017442f49751845059878b0ac3f08ba36c918510c181eae50fed14d
 | values before each write | `getstateroot(H-1)` + `getstate(root, contract, key)` |
 | names, ABIs, token symbols and decimals | `getnativecontracts`, `getcontractstate`, `symbol`/`decimals` via `invokefunction` |
 | fee split | `Policy.getFeePerByte` at H-1 (`invokefunctionhistoric`) |
+| same gas limit as on chain, if the plain replay differs | the entry script behind `GasLeft PUSHINT64 SUB BurnGas`, which burns all but the system fee; the prefix's cost is measured with two probe scripts |
 | preview | `invokescript(script, signers, diagnostics=true)`, `calculatenetworkfee`, `getstorage` |
 
 The entry script is decoded by a small symbolic NeoVM pass. It covers the `PUSH… PACK PUSH15 PUSHDATA SYSCALL
@@ -316,8 +322,14 @@ Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error
 
 - The replay runs the transaction alone on the state after block H-1. Earlier transactions in the same block are
   not applied; the output says so when there are any, and a gas or event mismatch is reported, never hidden.
-  Some Flamingo order-book transactions replay with exactly 47,822 datoshi more gas than they used on chain, with
-  the same events. The cause is not visible over RPC, so the output marks those replays DIFFERENT.
+  In the mainnet sweep below, every remaining mismatch is of this kind: a NEO transfer whose recipient or sender
+  had already received NEO in an earlier transaction of the same block, so on chain its GAS bonus was paid there
+  and the replay pays it again (an extra `GasToken.Transfer`).
+- A test invocation runs the script inside a stand-in transaction the node builds. Contracts that key something
+  by `GetScriptContainer().hash` (Nash Staking's `OnStake` id, for example) see the stand-in's hash. When every
+  event difference is the real hash against one consistent other value, n3-trace puts the real hash back in the
+  replay's events, stack and storage writes and says so on the replay line. Contracts that hash or branch on
+  that value still diverge and are reported DIFFERENT.
 - Values before a write come from the node's state roots. If the node cannot serve them, `before` is `?`.
 - History reaches back as far as the node keeps state (about 2.1M blocks on the public mainnet nodes).
 - Storage values are decoded without the contract's source: integers, structs and addresses come out readable,
@@ -332,9 +344,34 @@ PYTHONPATH=src:tests python -m unittest discover -s tests -t . -v              #
 N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v           # live mainnet and testnet
 ```
 
-The fixtures in `tests/fixtures/` are recorded RPC answers for eight mainnet transactions (a GAS transfer, a
-swap, two order-book trades, a two-signer NEO transfer, an overpaid fee, a bridge withdrawal) and four previews.
+The fixtures in `tests/fixtures/` are recorded RPC answers for ten mainnet transactions (a GAS transfer, a
+swap, three order-book trades, a two-signer NEO transfer, an overpaid fee, a bridge withdrawal, a stake keyed by
+its tx hash) and four previews.
 The CLI can record new ones with the hidden `--record FILE` option and play them back with `--replay FILE`.
+
+### Mainnet sweep
+
+`scripts/sweep.py` takes the latest mainnet transactions (walking back from the tip, skipping empty blocks), runs
+`n3-trace tx` on each through the public RPC, one transaction at a time with a pause in between, replays the
+recorded answers offline as JSON, and counts crashes, timeouts and replays that differ from `getapplicationlog` in
+state, gas or events:
+
+```
+python3 scripts/sweep.py --count 300 --out sweep.jsonl            # --txids FILE re-runs a fixed set
+```
+
+Result on the 300 transactions of mainnet blocks 15,406,166–15,410,739 (2026-12-03):
+
+| | ok | mismatch | crash | timeout |
+|---|---|---|---|---|
+| 0.1.0 | 290 | 10 | 0 | 0 |
+| 0.2.0 | 295 | 5 | 0 | 0 |
+
+0.2.0 fixed the two causes behind five of the mismatches: four Flamingo order-book trades that read `GasLeft`
+(replayed again with the system fee as gas limit) and a Nash Staking stake keyed by its tx hash (stand-in hash put
+back). The five left are NEO transfers, each the 2nd or 3rd transaction in its block, whose account had already
+received or sent NEO in an earlier transaction of that block (see Limits); the output names that cause on each of
+them.
 
 ## License
 
