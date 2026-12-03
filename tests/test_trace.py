@@ -2,7 +2,8 @@
 
 import unittest
 
-from helpers import BRIDGE, DEX, GAS_TRANSFER, GASLEFT, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, TWO_SIGNERS, replay
+from helpers import (BRIDGE, DEX, GAS_TRANSFER, GASLEFT, GLOBAL, OVERPAID, PAIR, SENDER, SWAP, TWO_SIGNERS, TX_HASH,
+                     replay)
 
 from n3trace.trace import TraceError, block_summary, gas, trace_tx
 
@@ -122,6 +123,40 @@ class GasLimit(unittest.TestCase):
         self.assertEqual(r["tree"][0]["calls"][0]["method"], "standardConvert")
         self.assertGreater(r["contract_calls"], 100)
         self.assertTrue(any(row["name"] == "FlamingoBroker" for row in r["storage"]))
+
+
+class OwnTxHash(unittest.TestCase):
+    """A contract that keys a stake by the transaction hash: the node's stand-in transaction has another hash."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = trace_tx(replay("tx-hash.json"), TX_HASH)
+        cls.le = bytes.fromhex(TX_HASH[2:])[::-1].hex()
+
+    def test_matches_with_the_real_hash(self):
+        r = self.m["replay"]
+        self.assertTrue(r["matches"], r["match"])
+        self.assertTrue(r["tx_hash_substituted"])
+        self.assertNotIn("gas_limit", r)
+
+    def test_storage_shows_the_real_hash(self):
+        keys = [row["key"] for row in self.m["replay"]["storage"] if row["name"] == "Nash Staking"]
+        self.assertEqual(len(keys), 1)
+        self.assertIn(self.le, keys[0])
+
+    def test_other_differences_stay_a_mismatch(self):
+        from n3trace.trace import _own_tx_hash
+
+        tape = replay("tx-hash.json").tape
+        raw = next(v for k, v in tape.items() if k.startswith('["invokescripthistoric"') and "diagnostics" in v)
+        log = next(v for k, v in tape.items() if k.startswith('["getapplicationlog"'))
+        onchain = log["executions"][0]["notifications"]
+        fixed, swapped = _own_tx_hash(raw, onchain, TX_HASH)
+        self.assertTrue(swapped)
+        self.assertNotEqual(raw["notifications"], onchain)  # the recorded replay really carries the stand-in hash
+        tampered = [dict(n) for n in onchain]
+        tampered[0] = dict(tampered[0], eventname="Other")
+        self.assertFalse(_own_tx_hash(raw, tampered, TX_HASH)[1])
 
 
 class Divergent(unittest.TestCase):

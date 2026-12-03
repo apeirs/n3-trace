@@ -355,6 +355,80 @@ def _burn_prefix(keep: int) -> bytes:
     return _GASLEFT + b"\x03" + keep.to_bytes(8, "little", signed=True) + b"\x9f" + _BURNGAS  # PUSHINT64, SUB
 
 
+def _own_tx_hash(raw: dict[str, Any], onchain_notifs: list[dict[str, Any]], txid: str) -> tuple[dict[str, Any], bool]:
+    """Put the transaction's own hash back where the replay shows the hash of the node's stand-in transaction.
+
+    A test invocation runs the script inside a transaction the node builds, so `GetScriptContainer().hash` is
+    another 32-byte value. Contracts that key an order or a stake by the transaction hash then emit and store that
+    value. When every difference between the on-chain and the replayed notifications is the real hash (in either
+    byte order) against one consistent other value, that value is replaced in the replay's notifications, stack
+    and storage changes. Anything else is left alone and stays a mismatch.
+    """
+    real = bytes.fromhex(txid[2:])[::-1]  # little-endian, as a script sees UInt256
+    found: set[bytes] = set()
+
+    def walk(a: Any, b: Any) -> bool:
+        if not isinstance(a, dict) or not isinstance(b, dict) or a.get("type") != b.get("type"):
+            return a == b
+        if a.get("type") in ("ByteString", "Buffer"):
+            if a.get("value") == b.get("value"):
+                return True
+            x, y = b64d(a.get("value") or ""), b64d(b.get("value") or "")
+            if len(x) != len(y):
+                return False
+            for r, flip in ((real, False), (real[::-1], True)):
+                o = x.find(r)
+                if o >= 0:
+                    fake = y[o:o + 32][::-1] if flip else y[o:o + 32]
+                    if fake != real and x.replace(r, fake[::-1] if flip else fake) == y:
+                        found.add(fake)
+                        return True
+            return False
+        va, vb = a.get("value"), b.get("value")
+        if isinstance(va, list) and isinstance(vb, list):
+            if len(va) != len(vb):
+                return False
+            if a.get("type") == "Map":
+                return all(walk(p.get("key"), q.get("key")) and walk(p.get("value"), q.get("value")) for p, q in zip(va, vb))
+            return all(walk(p, q) for p, q in zip(va, vb))
+        return va == vb
+
+    rn = raw.get("notifications") or []
+    if len(rn) != len(onchain_notifs) or not all(
+        p.get("contract") == q.get("contract") and p.get("eventname") == q.get("eventname") and walk(p.get("state"), q.get("state"))
+        for p, q in zip(onchain_notifs, rn)
+    ) or len(found) != 1:
+        return raw, False
+    fake = found.pop()
+    swaps = [(fake, real), (fake[::-1], real[::-1])]
+
+    def fix_b64(v: str) -> str:
+        b = b64d(v)
+        for f, r in swaps:
+            b = b.replace(f, r)
+        return b64e(b)
+
+    def fix(item: Any) -> Any:
+        if isinstance(item, list):
+            return [fix(x) for x in item]
+        if not isinstance(item, dict):
+            return item
+        out = {k: fix(v) for k, v in item.items()}
+        if item.get("type") in ("ByteString", "Buffer") and isinstance(item.get("value"), str):
+            out["value"] = fix_b64(item["value"])
+        return out
+
+    out = dict(raw)
+    out["notifications"] = [dict(n, state=fix(n.get("state"))) for n in rn]
+    out["stack"] = fix(raw.get("stack") or [])
+    diag = dict(raw.get("diagnostics") or {})
+    diag["storagechanges"] = [
+        dict(c, **{k: fix_b64(c[k]) for k in ("key", "value") if isinstance(c.get(k), str)}) for c in diag.get("storagechanges") or []
+    ]
+    out["diagnostics"] = diag
+    return out, True
+
+
 def _gas_limited_replay(rpc: Any, start: int, script: bytes, signers: list[dict[str, Any]], sysfee: int) -> dict[str, Any] | None:
     """Replay `script` with the transaction's own gas limit (its system fee) instead of the node's MaxGasInvoke.
 
@@ -470,25 +544,29 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         fees["size_fee"] = size * fee_per_byte
         fees["verification_fee"] = netfee - size * fee_per_byte
 
-    gas_limited = False
-    if start is not None and at is None and execu is not None and isinstance(replay_raw, dict) and not (
-        replay_raw.get("state") == execu.get("vmstate")
-        and int(replay_raw.get("gasconsumed") or 0) == int(execu.get("gasconsumed") or 0)
-        and _same_notifs(replay_raw.get("notifications") or [], onchain_notifs)
-    ):
-        limited = _gas_limited_replay(rpc, start, script, signers_rpc, sysfee)
-        if limited is not None and limited.get("state") == execu.get("vmstate") and limited["gasconsumed"] == int(
-            execu.get("gasconsumed") or 0
-        ) and _same_notifs(limited.get("notifications") or [], onchain_notifs):
-            # Same execution as on chain: show it, as the transaction's own script ran it.
-            plain_root = ((replay_raw.get("diagnostics") or {}).get("invokedcontracts") or [{}])[0].get("hash")
-            diag = dict(limited.get("diagnostics") or {})
-            if plain_root and diag.get("invokedcontracts"):
-                diag["invokedcontracts"] = [dict(diag["invokedcontracts"][0], hash=plain_root)] + diag["invokedcontracts"][1:]
-            limited["diagnostics"] = diag
-            if limited.get("exception"):
-                limited["exception"] = execu.get("exception")  # instruction offsets of the unprefixed script
-            replay_raw, gas_limited = limited, True
+    gas_limited = hash_swapped = False
+    if start is not None and at is None and execu is not None and isinstance(replay_raw, dict):
+        def same(raw: dict[str, Any]) -> bool:
+            return (raw.get("state") == execu.get("vmstate")
+                    and int(raw.get("gasconsumed") or 0) == int(execu.get("gasconsumed") or 0)
+                    and _same_notifs(raw.get("notifications") or [], onchain_notifs))
+
+        replay_raw, hash_swapped = _own_tx_hash(replay_raw, onchain_notifs, txid)
+        if not same(replay_raw):
+            limited = _gas_limited_replay(rpc, start, script, signers_rpc, sysfee)
+            swapped = False
+            if limited is not None:
+                limited, swapped = _own_tx_hash(limited, onchain_notifs, txid)
+            if limited is not None and same(limited):
+                # Same execution as on chain: show it, as the transaction's own script ran it.
+                plain_root = ((replay_raw.get("diagnostics") or {}).get("invokedcontracts") or [{}])[0].get("hash")
+                diag = dict(limited.get("diagnostics") or {})
+                if plain_root and diag.get("invokedcontracts"):
+                    diag["invokedcontracts"] = [dict(diag["invokedcontracts"][0], hash=plain_root)] + diag["invokedcontracts"][1:]
+                limited["diagnostics"] = diag
+                if limited.get("exception"):
+                    limited["exception"] = execu.get("exception")  # instruction offsets of the unprefixed script
+                replay_raw, gas_limited, hash_swapped = limited, True, swapped
 
     replay: dict[str, Any] | None = None
     if isinstance(replay_raw, RpcError):
@@ -509,6 +587,8 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         }
         if gas_limited:
             replay["gas_limit"] = sysfee
+        if hash_swapped:
+            replay["tx_hash_substituted"] = True
         if replay["state"] != "HALT":
             replay["fault_path"] = last_entered(tree)
             replay["fault_hint"] = fault_hint(replay["exception"], replay["gasconsumed"], sysfee if at is None else None,
