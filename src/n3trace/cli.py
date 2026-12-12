@@ -1,4 +1,4 @@
-"""Command line interface: n3-trace tx | preview | block | faults | disasm."""
+"""Command line interface: n3-trace tx | preview | block | faults | transfers | disasm."""
 
 from __future__ import annotations
 
@@ -15,11 +15,12 @@ from .fault import ScanError, progress_printer, scan
 from .preview import PreviewError, build_call, parse_signer, preview, resolve_contract
 from .rpc import RecordingRpc, ReplayRpc, Rpc, RpcError
 from .script import decode_script
+from .transfers import TransfersError, compare
 from .trace import TraceError, block_summary, trace_tx
 from .tx import TxFormatError, decode_input, parse_transaction
 from .vm import DisassemblyError, format_listing
 
-EXIT_OK, EXIT_ERROR, EXIT_FAULT = 0, 2, 3
+EXIT_OK, EXIT_ERROR, EXIT_FAULT = 0, 2, 3  # transfers: 3 = the nodes differ
 
 
 def _rpc(args: argparse.Namespace) -> Any:
@@ -131,6 +132,26 @@ def cmd_faults(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_transfers(args: argparse.Namespace) -> int:
+    a = _rpc(args)
+    if args.replay_against:
+        b: Any = ReplayRpc.load(args.replay_against)
+    else:
+        if not args.against:
+            raise ValueError("give the reference node with --against URL")
+        b = Rpc(args.against, timeout=args.timeout)
+        if args.record_against:
+            b = RecordingRpc(b)
+    try:
+        m = compare(a, b, args.account, args.since, args.until, book=ContractBook(b))
+    finally:
+        _save(a, args)
+        if args.record_against and isinstance(b, RecordingRpc):
+            b.save(args.record_against)
+    _emit(m, args, render.transfers(m))
+    return EXIT_OK if m["identical"] else EXIT_FAULT
+
+
 def cmd_disasm(args: argparse.Namespace) -> int:
     ref = _read_input(args.input).strip()
     source = "script"
@@ -227,6 +248,16 @@ def build_parser() -> argparse.ArgumentParser:
     _common(p, output=False)
     p.set_defaults(func=cmd_faults)
 
+    p = sub.add_parser("transfers", help="compare one account's NEP-17 transfers on two nodes and say why they differ")
+    p.add_argument("account", help="address or script hash")
+    p.add_argument("--against", action="append", metavar="URL", help="reference node (repeat for failover); --rpc/--network is the node in doubt")
+    p.add_argument("--since", type=int, default=0, metavar="MS", help="from this Unix time in milliseconds (default 0 = all the node serves)")
+    p.add_argument("--until", type=int, metavar="MS", help="to this Unix time in milliseconds")
+    p.add_argument("--record-against", metavar="FILE", help=argparse.SUPPRESS)
+    p.add_argument("--replay-against", metavar="FILE", help=argparse.SUPPRESS)
+    _common(p, output=False)
+    p.set_defaults(func=cmd_transfers)
+
     p = sub.add_parser("disasm", help="NeoVM listing of a script, a transaction's entry script, or a contract")
     p.add_argument("input", help="script (hex/base64), transaction hash, contract hash/address, or native name like GasToken")
     _common(p, output=False)
@@ -238,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except (TraceError, PreviewError, TxFormatError, DisassemblyError, RpcError, ScanError, ValueError, OSError) as exc:
+    except (TraceError, PreviewError, TxFormatError, DisassemblyError, RpcError, ScanError, TransfersError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
     except KeyError as exc:

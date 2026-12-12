@@ -358,6 +358,41 @@ no undeclared or malformed event, no forbidden call, no NEP-17 transfer that thr
 hand-built contracts in the tests. A function that the ABI does not list is named by its offset, after the only ABI
 method that calls it, if there is one.
 
+### `transfers`: why does my node miss transfers another node has?
+
+[neo-go#4558](https://github.com/nspcc-dev/neo-go/issues/4558) (open, 2026-12-11): a COZ testnet node's
+`getnep17transfers` returned 3 sent and 0 received for an account where the NSPCC node returned 7 sent and 10 received,
+and "it is unclear why". `getnep17transfers` is read from the node's own transfer index, not from the chain.
+`n3-trace transfers` fetches the list from both nodes and, for every transfer only one lists, asks the other for the
+block hash and the application log of that transaction:
+
+```
+$ n3-trace transfers NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu --network testnet \
+      --rpc https://testnet1.neo.coz.io:443 --against https://rpc.t5.n3.nspcc.ru:20331
+NEP-17 transfers of NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu
+  node A (checked): 3 sent, 0 received
+  node B (reference): 7 sent, 10 received
+
+Listed by B, missing on A (13)
+  block 21,773,746  received 10 DEMO from Ng1b49pzjgvHydm3fW7g4x7K2PQDkNL88C
+      0x055a973d83a9109c53df4d331400073a3488db4e0c8ff29b72aca096cceef733  -> index gap
+  ...
+  block 21,545,496  received 100 GAS from NUkx2GwYFH3XA172UswBaeUxiHgZ8aDEK9
+      0xc3d05f1cd829f6fa93761a25756d321fc8c45a08f7d6c3083d0e54bed15aaa1d  -> index gap
+  node B lists 1 entry twice (same transaction, event and amount)
+
+Verdicts
+    13  index gap: the other node's application log holds the transfer and the block hash is the same: the chain and the execution agree, only this node's transfer index lacks it
+```
+
+Real run, testnet, 2026-12-12, 9.8 s, exit code 3: 13 of 14 distinct transfers missing on node A, all 13 with the same
+block hash on both nodes and the same application log, so the node is on the same chain and executed the transactions;
+only its transfer index is incomplete, which points at the index rather than at sync or state. The other verdicts are
+`chains differ` (block hash differs), `no application log` and `log lacks the transfer`. The exit code is `0` when the lists
+match, `3` when they differ. `--since MS` and `--until MS` narrow the window; at most 60 transactions per side are
+diagnosed. The command only reads: it compares two nodes' answers and does not say which of the two index
+bugs or settings caused the gap.
+
 ## How it works
 
 | Step | RPC |
@@ -373,6 +408,7 @@ method that calls it, if there is one.
 | preview | `invokescript(script, signers, diagnostics=true)`, `calculatenetworkfee`, `getstorage` |
 | where a FAULT happened | the exception's `at instruction N (OP)`, matched against the scripts on the replay's call stack (the last branch of `invokedcontracts`); the deepest one with `OP` at `N` wins. The function is the ABI method or the compiler's private function (it starts at an `INITSLOT`) that holds `N`; a private one is named after the only ABI method that calls it, if there is one |
 | why | the faulting contract's manifest: declared events, `permissions`, `supportedstandards` |
+| `transfers` | `getnep17transfers` on both nodes; for each transfer only one lists, `getblock` on both and `getapplicationlog` on the node that lacks it |
 | `faults` | `getblock` (verbose) and `getapplicationlog` in batches of 40, at most `--jobs` requests at a time |
 
 The entry script is decoded by a small symbolic NeoVM pass. It covers the `PUSH… PACK PUSH15 PUSHDATA SYSCALL
@@ -394,9 +430,10 @@ technique without the tool.
 | `--json` | everything above as JSON (values typed: hashes big-endian, amounts as integers) |
 | `--no-storage` | skip storage writes |
 | `--tree-lines N`, `--storage-rows N` | how much to print (0 = all) |
+| `--against URL`, `--since MS`, `--until MS` | `transfers`: the reference node (`--rpc`/`--network` is the node in doubt), and the time window |
 | `--blocks A-B`, `--last N`, `--jobs N` | `faults`: the block range, and how many requests run at once (default 3, at most one per endpoint) |
 
-Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. `faults` exits `0` when the
+Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. `transfers` exits `0` when the two lists match and `3` when they differ. `faults` exits `0` when the
 scan completed, whatever it found, and `2` if any block or log could not be read: it never prints a partial result. A CI step can run
 `n3-trace preview` on the transaction a deploy script is about to send and stop on 3.
 
@@ -436,7 +473,7 @@ N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v           #
 The fixtures in `tests/fixtures/` are recorded RPC answers for thirteen mainnet transactions (a GAS transfer, a
 swap, three order-book trades, a two-signer NEO transfer, an overpaid fee, a bridge withdrawal, a stake keyed by
 its tx hash, a NEO transfer after another to the same account in its block, a NEX transfer whose receiver
-ABORTs, a 2022 GAS payment that a market's `onNEP17Payment` THROWs on), a 100-block `faults` scan and four previews. `test_fault.py` also builds small contracts by hand for the
+ABORTs, a 2022 GAS payment that a market's `onNEP17Payment` THROWs on), a 100-block `faults` scan, four previews and a testnet `transfers` comparison (`transfers-a.json`, `transfers-b.json`: one tape per node). `test_fault.py` also builds small contracts by hand for the
 three FAULT causes, which recent mainnet blocks do not contain (see below).
 The CLI can record new ones with the hidden `--record FILE` option and play them back with `--replay FILE`.
 

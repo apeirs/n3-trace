@@ -320,3 +320,38 @@ def faults(m: dict[str, Any]) -> str:
         o(f"         {cut(g['text'], 300)}")
         o(f"         e.g. {g['txs'][0]}")
     return o.text()
+
+
+def transfers(m: dict[str, Any]) -> str:
+    o = Out()
+    o(f"NEP-17 transfers of {m['account']}" + (f" since {when(m['since'])}" if m["since"] else ""))
+    o(f"  node A (checked): {m['a']['sent']} sent, {m['a']['received']} received")
+    o(f"  node B (reference): {m['b']['sent']} sent, {m['b']['received']} received")
+    if m["identical"]:
+        o("  identical")
+        return o.text()
+    for field, title in (("missing_in_a", "Listed by B, missing on A"), ("missing_in_b", "Listed by A, missing on B")):
+        rows = m[field]
+        if not rows:
+            continue
+        o.head(f"{title} ({len(rows)})")
+        for r in rows:
+            amt = f"{r['amount_text']} {r['token']}" if r.get("token") else f"{r['amount']} of {short(r['asset'])}"
+            who = f" {'to' if r['direction'] == 'sent' else 'from'} {r['counterparty']}" if r["counterparty"] else ""
+            o(f"  block {r['block']:,}  {r['direction']:<8} {amt}{who}")
+            o(f"      {r['tx']}  -> {r['verdict'] or 'not diagnosed'}")
+    for n, side in (("a", "A"), ("b", "B")):
+        if m["repeats"][n]:
+            o(f"  node {side} lists {m['repeats'][n]} entr{'y' if m['repeats'][n] == 1 else 'ies'} twice (same transaction, event and amount)")
+    if m["undiagnosed"]:
+        o(f"  {m['undiagnosed']} more transfer(s) not diagnosed (limit reached)")
+    o.head("Verdicts")
+    for v, n in sorted(m["verdicts"].items(), key=lambda x: -x[1]):
+        o(f"  {n:>4}  {v}: " + {
+            "index gap": "the other node's application log holds the transfer and the block hash is the same: the chain "
+                         "and the execution agree, only this node's transfer index lacks it",
+            "chains differ": "the block hash differs: the two nodes are on different chains at this height",
+            "no application log": "this node has no application log for the transaction",
+            "log lacks the transfer": "this node executed the transaction but its log has no such Transfer",
+        }.get(v, v))
+    return o.text()

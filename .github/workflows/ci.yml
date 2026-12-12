@@ -36,6 +36,9 @@ jobs:
           grep -q "Call tree (19 contract calls, depth 4)" swap.txt
           n3-trace faults --blocks 15206500-15206599 --replay tests/fixtures/faults-range.json > faults.txt
           grep -q "3 transactions, 1 FAULTed" faults.txt
+          n3-trace transfers NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu --replay tests/fixtures/transfers-a.json \
+            --replay-against tests/fixtures/transfers-b.json > transfers.txt || test $? -eq 3
+          grep -q "13  index gap" transfers.txt
           set +e
           n3-trace preview @tests/fixtures/tx-gas-transfer.raw --replay tests/fixtures/preview-raw.json > raw.txt
           test $? -eq 3 && grep -q "validUntilBlock 14832441 has passed" raw.txt

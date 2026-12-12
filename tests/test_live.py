@@ -40,6 +40,13 @@ class Mainnet(unittest.TestCase):
 
 @unittest.skipUnless(LIVE, "set N3_LIVE=1 to run live checks")
 class Testnet(unittest.TestCase):
+    def test_transfers_compare(self):
+        from n3trace.transfers import compare
+        a = Rpc(["https://testnet1.neo.coz.io:443"], timeout=30)
+        b = Rpc(["https://rpc.t5.n3.nspcc.ru:20331"], timeout=30)
+        m = compare(a, b, "NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu")
+        self.assertGreater(m["b"]["sent"] + m["b"]["received"], 0)  # the numbers may change once node A is fixed
+
     def test_latest_block_traces(self):
         rpc = Rpc.for_network("testnet", [], timeout=30)
         height = int(rpc.call("getblockcount", [])) - 1
