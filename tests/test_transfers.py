@@ -109,5 +109,32 @@ class Recorded(unittest.TestCase):
         self.assertIn("--against", err)
 
 
+class NodeImplementations(unittest.TestCase):
+    """C# neo-cli (A) against NeoGo (B) on mainnet, recorded 2026-12-12 from seed1.neo.org and rpc10.n3.nspcc.ru."""
+
+    ARGS = ("transfers", "NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq", "--since", "1762000000000", "--until", "1795000000000",
+            "--replay", fixture_path("transfers-neocli.json"), "--replay-against", fixture_path("transfers-neogo.json"))
+
+    def test_notify_index_numbering_is_not_a_gap(self):
+        a, b = entry(), dict(entry(), transfernotifyindex=1)
+        m = compare(Fake({"address": ACCOUNT, "sent": [], "received": [b]}), Fake({"address": ACCOUNT, "sent": [], "received": [a]}), ACCOUNT)
+        self.assertTrue(m["identical"])
+
+    def test_block_level_verdict(self):
+        persist = {"executions": [dict(log()["executions"][0], trigger="OnPersist")]}
+        a, b = pair(a_logs={TX: persist})
+        self.assertEqual(compare(a, b, ACCOUNT)["missing_in_a"][0]["verdict"], "block-level transfer")
+
+    def test_neocli_against_neogo(self):
+        code, out, _ = run_cli(*self.ARGS)
+        self.assertEqual(code, 3)
+        self.assertIn("node A (checked): 11 sent, 15 received", out)
+        self.assertIn("node B (reference): 22 sent, 15 received", out)
+        self.assertIn("Listed by B, missing on A (11)", out)  # the fee burns; the 26 others pair up despite notify index 0 vs 1
+        self.assertIn("block 14,831,181  sent     0.02507052 GAS", out)
+        self.assertIn("11  block-level transfer", out)
+        self.assertNotIn("index gap", out)
+
+
 if __name__ == "__main__":
     unittest.main()

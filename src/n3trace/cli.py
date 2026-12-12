@@ -214,7 +214,7 @@ def _common(p: argparse.ArgumentParser, output: bool = True) -> None:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="n3-trace",
-        description="Read any Neo N3 transaction like a debugger, and preview one before you sign it. Read-only: "
+        description="Read a Neo N3 transaction like a debugger, and preview one before you sign it. Read-only: "
         "nothing is signed or sent.",
     )
     ap.add_argument("--version", action="version", version=f"n3-trace {__version__}")

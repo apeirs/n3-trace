@@ -26,6 +26,15 @@ USER_AGENT = f"n3-trace/{__version__} (+https://github.com/apeirs/n3-trace)"
 MAX_BATCH = 40
 
 
+def _normalize(result: Any) -> Any:
+    """C# neo-cli returns `diagnostics.invokedcontracts` as one root object; NeoGo returns a list of roots."""
+    if isinstance(result, dict):
+        diag = result.get("diagnostics")
+        if isinstance(diag, dict) and isinstance(diag.get("invokedcontracts"), dict):
+            diag["invokedcontracts"] = [diag["invokedcontracts"]]
+    return result
+
+
 class RpcError(Exception):
     """The node answered with a JSON-RPC error, or no endpoint answered at all."""
 
@@ -98,7 +107,7 @@ class Rpc:
         if out.get("error"):
             err = out["error"]
             raise RpcError(f"{method}: {err.get('message')} {err.get('data') or ''}".strip(), err.get("code"))
-        return out["result"]
+        return _normalize(out["result"])
 
     @property
     def lanes(self) -> int:
@@ -124,7 +133,7 @@ class Rpc:
                 elif r.get("error"):
                     results.append(RpcError(f"{m}: {r['error'].get('message')}", r["error"].get("code")))
                 else:
-                    results.append(r["result"])
+                    results.append(_normalize(r["result"]))
         return results
 
 
@@ -210,7 +219,7 @@ class ReplayRpc:
         val = self.tape[key]
         if isinstance(val, dict) and "__error__" in val:
             return RpcError(val["__error__"], val.get("code"))
-        return val
+        return _normalize(val)
 
     def call(self, method: str, params: Sequence[Any] = ()) -> Any:
         self.calls += 1

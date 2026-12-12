@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 (2026-12-12)
+
+- C# neo-cli nodes: `preview` and `tx --at latest` no longer crash (neo-cli returns `invokedcontracts` as one object,
+  NeoGo as a list); `tx` says the replay needs NeoGo's `invokescripthistoric` instead of printing the node's stack
+  trace.
+- `transfers` between NeoGo and neo-cli: entries that differ only in `transfernotifyindex` (0 vs 1 for the same
+  Transfer) are paired, and fee burns that only NeoGo lists get the verdict `block-level transfer` instead of
+  `index gap` (mainnet account NLV8G6…: 31 false `index gap` before, 11 `block-level transfer` now).
+- README: Requirements and limitations, with a node table from real runs on NeoGo 0.124.0 and neo-cli 3.10.2.
+
 ## 0.4.0 (2026-12-12)
 
 - `transfers ACCOUNT --against URL`: compare one account's `getnep17transfers` on two nodes and say, per transfer,

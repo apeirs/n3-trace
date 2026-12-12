@@ -1,6 +1,7 @@
 # n3-trace
 
-Read any Neo N3 transaction like a debugger, and preview one before you sign it, from public RPC only.
+Read a Neo N3 transaction like a debugger, and preview one before you sign it, from public RPC only. The replay
+needs a NeoGo node (the default public COZ nodes are); see [Requirements and limitations](#requirements-and-limitations).
 
 ```
 pip install git+https://github.com/apeirs/n3-trace
@@ -13,8 +14,9 @@ For one transaction, `n3-trace tx` gives you:
 - the entry script's calls decoded against each contract's ABI;
 - the events and token movements, with net balance changes;
 - the fee split;
-- a **replay on the exact state the transaction ran on**, which yields the full contract call tree and every
-  storage write with its value before and after.
+- a **replay on the state the transaction started from** (after the previous block, plus the earlier transactions
+  of its block when needed), checked against the real execution. When it matches the chain in state, gas and
+  events, it yields the contract call tree and the storage writes with their values before and after.
 
 `n3-trace preview` does the same for a transaction that is not on chain yet: raw bytes from a wallet or dApp, an
 entry script, or a single call typed on the command line. It says whether the transaction would succeed, be
@@ -34,8 +36,8 @@ When a Neo N3 transaction surprises you, the tools stop at "what was emitted":
   ([#484](https://github.com/neo-project/neo-express/issues/484)–[#487](https://github.com/neo-project/neo-express/issues/487)).
 - Local-chain tools replay only their own chain. Nanvil's `--print-traces` is "reserved for future extended trace
   output".
-- Before signing, wallets and dApps have `invokescript` and a gas number. Nothing turns that into "this moves
-  0.5 GAS out of your account, through these contracts, and writes these keys"
+- Before signing, wallets and dApps have `invokescript` and a gas number. Open requests ask for a tool that turns
+  that into "this moves 0.5 GAS out of your account, through these contracts, and writes these keys"
   ([neon-js#757](https://github.com/CityOfZion/neon-js/issues/757),
   [neon-js#681](https://github.com/CityOfZion/neon-js/issues/681)).
 
@@ -161,7 +163,7 @@ Storage writes (0), all discarded because the run FAULTed
   (none)
 ```
 
-`--at HEIGHT` replays on any state within the node's history, for example to find the block where a call
+`--at HEIGHT` replays on any state within the node's history (NeoGo), for example to find the block where a call
 started failing.
 
 ### `preview`: before you sign
@@ -388,8 +390,11 @@ Verdicts
 Real run, testnet, 2026-12-12, 9.8 s, exit code 3: 13 of 14 distinct transfers missing on node A, all 13 with the same
 block hash on both nodes and the same application log, so the node is on the same chain and executed the transactions;
 only its transfer index is incomplete, which points at the index rather than at sync or state. The other verdicts are
-`chains differ` (block hash differs), `no application log` and `log lacks the transfer`. The exit code is `0` when the lists
-match, `3` when they differ. `--since MS` and `--until MS` narrow the window; at most 60 transactions per side are
+`chains differ` (block hash differs), `no application log`, `log lacks the transfer` and `block-level transfer`. The exit code is `0` when the lists
+match, `3` when they differ. NeoGo and C# neo-cli number `transfernotifyindex` differently (0 and 1 for the
+same Transfer), so entries that differ only in that index are paired. NeoGo also lists fee burns, which happen in
+the block's `OnPersist` step; neo-cli 3.10's TokensTracker does not, and those get the verdict `block-level transfer`.
+`--since MS` and `--until MS` narrow the window; at most 60 transactions per side are
 diagnosed. The command only reads: it compares two nodes' answers and does not say which of the two index
 bugs or settings caused the gap.
 
@@ -424,7 +429,7 @@ technique without the tool.
 | | |
 |---|---|
 | `--network mainnet\|testnet` | the public COZ NeoGo nodes (default mainnet) |
-| `--rpc URL` | your own node; repeat for failover. `tx` needs a NeoGo node (`invokescripthistoric`) |
+| `--rpc URL` | your own node; repeat for failover. The `tx` replay needs a NeoGo node (`invokescripthistoric`) |
 | `--at HEIGHT\|latest` | `tx`: replay on another state |
 | `--signer ACCOUNT[:SCOPES]`, `--allow C` | `preview`: signers for `--script`/`--call` (default `CalledByEntry`) |
 | `--json` | everything above as JSON (values typed: hashes big-endian, amounts as integers) |
@@ -436,6 +441,25 @@ technique without the tool.
 Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. `transfers` exits `0` when the two lists match and `3` when they differ. `faults` exits `0` when the
 scan completed, whatever it found, and `2` if any block or log could not be read: it never prints a partial result. A CI step can run
 `n3-trace preview` on the transaction a deploy script is about to send and stop on 3.
+
+## Requirements and limitations
+
+Every command reads public JSON-RPC; nothing is signed or sent. The replay of a past transaction uses NeoGo's
+`invokescripthistoric` with diagnostics, which C# neo-cli nodes do not serve. Run on mainnet on 2026-12-12 against
+NeoGo 0.124.0 (`mainnet1.neo.coz.io`, `rpc10.n3.nspcc.ru`) and neo-cli 3.10.2 (`seed1.neo.org:10332`, with the
+TokensTracker and StateService plugins), same transactions and accounts on both:
+
+| Command | RPC methods | NeoGo 0.124.0 | neo-cli 3.10.2 |
+|---|---|---|---|
+| `tx TXID` | `getrawtransaction`, `getblock`, `getapplicationlog`, `getnativecontracts`, `getcontractstate`, `invokefunction`; replay: `invokescripthistoric`, `invokefunctionhistoric`, `getstateroot`, `getstate` | full output, replay `same as on chain` | decoded calls, events, token movements, balance changes and fees; the replay line says `not available (this node has no invokescripthistoric, which only NeoGo serves; use a NeoGo node, or --at latest)` |
+| `tx TXID --at latest` | `invokescript` with diagnostics instead of the historic call | works | works since 0.4.1 (0.4.0 crashed: neo-cli returns `invokedcontracts` as one object, NeoGo as a list). neo-cli's exception text has no instruction offset (`ASSERT is executed with false result.`), so the FAULT is placed by the last contract entered only |
+| `preview` | `invokescript` with diagnostics, `calculatenetworkfee`, `getstorage` | works | works since 0.4.1 (0.4.0 crashed, same cause); same result as NeoGo on the tested GAS transfer |
+| `faults` | `getblock`, `getapplicationlog`; to locate a FAULT, `invokescripthistoric` | works | the 200-block scan ran (no FAULT in the range); locating a FAULT was not tested and needs the historic replay |
+| `transfers` | `getnep17transfers` (neo-cli: TokensTracker plugin), `getblock`, `getapplicationlog` | works | works; see the two index differences under `transfers` above |
+| `block`, `disasm` | `getblock`, `getapplicationlog`, `getcontractstate` | works | works |
+
+Recorded neo-cli answers (`tests/fixtures/neocli-*.json`, `transfers-neocli.json` against `transfers-neogo.json`)
+keep these results under test.
 
 ## Limits
 

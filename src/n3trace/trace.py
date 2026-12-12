@@ -185,6 +185,10 @@ def _signature(node: dict[str, Any]) -> str:
     return node.get("hash", "?") + "(" + ",".join(_signature(c) for c in node.get("call") or []) + ")"
 
 
+# What a C# neo-cli node (no invokescripthistoric) gets instead of a JSON-RPC "Method not found" with a stack trace.
+NO_HISTORIC = "this node has no invokescripthistoric, which only NeoGo serves; use a NeoGo node, or --at latest"
+
+
 def call_tree(invoked: list[dict[str, Any]] | None, book: ContractBook, decoded: DecodedScript | None) -> list[dict[str, Any]]:
     """NeoGo's `invokedcontracts`, with contract names, entry-call method names, and runs of identical calls folded."""
     if not invoked:
@@ -654,7 +658,8 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
     replay: dict[str, Any] | None = None
     invoked = None
     if isinstance(replay_raw, RpcError):
-        replay = {"error": str(replay_raw), "height": start}
+        err = NO_HISTORIC if replay_raw.code == -32601 else str(replay_raw)
+        replay = {"error": err, "height": start}
     else:
         diag = replay_raw.get("diagnostics") or {}
         rnotifs = replay_raw.get("notifications") or []

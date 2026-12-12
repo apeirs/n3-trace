@@ -67,6 +67,7 @@ def _diagnose(holder: Any, lacker: Any, entry: dict[str, Any]) -> dict[str, Any]
     try:
         log = lacker.call("getapplicationlog", [tx])
         out["log_state"] = (log.get("executions") or [{}])[0].get("vmstate")
+        out["block_level"] = all(ex.get("trigger") in ("OnPersist", "PostPersist") for ex in log.get("executions") or [{}])
         out["log_has_transfer"] = _holds(log, entry)
     except RpcError as exc:
         out["log_state"] = None
@@ -78,6 +79,8 @@ def _diagnose(holder: Any, lacker: Any, entry: dict[str, Any]) -> dict[str, Any]
         out["verdict"] = "no application log"
     elif not out["log_has_transfer"]:
         out["verdict"] = "log lacks the transfer"
+    elif out.get("block_level"):
+        out["verdict"] = "block-level transfer"
     else:
         out["verdict"] = "index gap"
     return out
@@ -89,6 +92,17 @@ def compare(a: Any, b: Any, account: str, since_ms: int = 0, until_ms: int | Non
     fa, fb = fetch(a, account, since_ms, until_ms), fetch(b, account, since_ms, until_ms)
     only_b = [k for k in fb["entries"] if k not in fa["entries"]]
     only_a = [k for k in fa["entries"] if k not in fb["entries"]]
+    # NeoGo and C# neo-cli number transfernotifyindex differently (0 and 1 for the same Transfer): pair entries
+    # that differ only in that index.
+    unpaired: dict[tuple[Any, ...], list[tuple[Any, ...]]] = {}
+    for k in only_a:
+        unpaired.setdefault(k[:2] + k[3:], []).append(k)
+    paired = set()
+    for k in only_b:
+        if unpaired.get(k[:2] + k[3:]):
+            paired.update((k, unpaired[k[:2] + k[3:]].pop()))
+    only_b = [k for k in only_b if k not in paired]
+    only_a = [k for k in only_a if k not in paired]
     dup = {n: sum(c - 1 for c in f["counts"].values()) for n, f in (("a", fa), ("b", fb))}
     m: dict[str, Any] = {
         "account": fb["address"] or account, "since": since_ms,

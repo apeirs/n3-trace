@@ -353,5 +353,7 @@ def transfers(m: dict[str, Any]) -> str:
             "chains differ": "the block hash differs: the two nodes are on different chains at this height",
             "no application log": "this node has no application log for the transaction",
             "log lacks the transfer": "this node executed the transaction but its log has no such Transfer",
+            "block-level transfer": "the Transfer is in the block's OnPersist/PostPersist log (a fee burn or a reward), "
+                                    "not a transaction's; NeoGo's getnep17transfers lists these, neo-cli 3.10's TokensTracker does not",
         }.get(v, v))
     return o.text()
