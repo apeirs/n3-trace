@@ -8,10 +8,21 @@ from helpers import FAULT_RANGE, FAULT_RECEIVER, SWAP
 from n3trace.chain import ContractBook
 from n3trace.fault import scan
 from n3trace.preview import build_call, parse_signer, preview
-from n3trace.rpc import Rpc
+from n3trace.rpc import Rpc, RpcError
 from n3trace.trace import trace_tx
 
 LIVE = os.environ.get("N3_LIVE") == "1"
+
+
+def has_historic(rpc):
+    """True if the node serves invokescripthistoric (NeoGo does, C# neo-cli answers -32601)."""
+    try:
+        rpc.call("invokescripthistoric", [1, "EA==", [], False])
+        return True
+    except RpcError as exc:
+        if exc.code == -32601:
+            return False
+        raise
 
 
 @unittest.skipUnless(LIVE, "set N3_LIVE=1 to run live checks")
@@ -20,6 +31,8 @@ class Mainnet(unittest.TestCase):
         self.rpc = Rpc.for_network("mainnet", [], timeout=30)
 
     def test_swap_replays_exactly(self):
+        if not has_historic(self.rpc):
+            self.skipTest("the replay needs invokescripthistoric, which only NeoGo serves (README: Requirements)")
         m = trace_tx(self.rpc, SWAP)
         self.assertEqual(m["onchain"]["state"], "HALT")
         self.assertTrue(m["replay"]["matches"], m["warnings"])
@@ -35,6 +48,9 @@ class Mainnet(unittest.TestCase):
     def test_faults_scan(self):
         m = scan(self.rpc, *FAULT_RANGE)
         self.assertEqual([f["hash"] for f in m["faulted"]], [FAULT_RECEIVER])
+        if not has_historic(self.rpc):  # detection works on any node; locating the FAULT needs the historic replay
+            self.assertIsNone(m["faulted"][0]["fault"])
+            self.skipTest("locating a FAULT needs invokescripthistoric, which only NeoGo serves")
         self.assertEqual(m["faulted"][0]["fault"]["called_from"], "onNEP17Payment")
 
 
