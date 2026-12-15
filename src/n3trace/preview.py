@@ -1,13 +1,17 @@
 """Run a transaction that is not on chain yet and say what signing it would do.
 
 Input is one of: the raw transaction bytes a wallet or dApp is about to sign (signed or not), an entry script
-plus signers, or a single contract call written as `contract method args...` (arguments are checked against the
-contract's ABI). Nothing is signed or sent: the node only runs the script in a test invocation.
+plus signers, the invocation request a dApp sends to a wallet (neon-dappkit / WalletConnect
+`ContractInvocationMulti` JSON), or a single contract call written as `contract method args...` (arguments are
+checked against the contract's ABI). Nothing is signed or sent: the node only runs the script in a test invocation.
 """
 
 from __future__ import annotations
 
+import base64
 import json
+import math
+import re
 from typing import Any
 
 from . import storage as storage_mod
@@ -20,7 +24,7 @@ from .trace import (
     TraceError, balance_deltas, call_tree, calls_view, fault_hint, gas, notifications_view, scope_notes,
     last_entered, transfers_view, tree_count, tree_depth,
 )
-from .tx import Transaction, parse_scopes, rpc_signer, signer_view
+from .tx import Transaction, TxFormatError, parse_scopes, rpc_signer, scope_names, signer_view
 from .values import item_value, render
 from .vm import emit_contract_call
 
@@ -152,9 +156,186 @@ def build_call(book: ContractBook, contract_ref: str, method: str, args: list[st
     return emit_contract_call(hash_to_le(h), method, values)
 
 
+# -- dApp requests -------------------------------------------------------------------------------------------------
+# A dApp asks a wallet to sign a ContractInvocationMulti (CityOfZion/neon-dappkit, the WalletConnect SDK for Neo N3).
+# The wallet turns it into an entry script with neon-js; build_request repeats neon-js's encoding, quirks included,
+# so the preview runs the script the wallet would sign.
+_HEX = re.compile(r"^(?:[0-9a-f]{2})*$|^(?:[0-9A-F]{2})*$")
+_B64 = re.compile(r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+
+
+def _hexstr(v: Any, what: str) -> bytes:
+    """neon-js HexString.fromHex: optional 0x, then hex."""
+    if not isinstance(v, str):
+        raise PreviewError(f"{what} must be a hex string, got {v!r}")
+    h = v[2:] if v.lower().startswith("0x") else v
+    try:
+        return bytes.fromhex(h)
+    except ValueError:
+        raise PreviewError(f"{what} {v!r} is not hex") from None
+
+
+def request_arg(a: Any, notes: list[str], where: str) -> Any:
+    """One neon-dappkit Arg {type, value} as neon-js pushes it."""
+    if not isinstance(a, dict) or "type" not in a or "value" not in a:
+        raise PreviewError(f"{where}: an argument must be {{\"type\": ..., \"value\": ...}}, got {a!r}")
+    t, v = a["type"], a["value"]
+    if t == "Any":
+        return None if v is None else _hexstr(v, f"{where} Any")
+    if t == "String":
+        if not isinstance(v, str):
+            raise PreviewError(f"{where}: String value must be text, got {v!r}")
+        return v.encode()
+    if t == "Boolean":
+        if not isinstance(v, bool):
+            notes.append(f"{where}: Boolean value {json.dumps(v)} is not true/false; neon-js signs it as {bool(v)} (!!value)")
+        return bool(v)
+    if t == "Integer":
+        if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+            raise PreviewError(f"{where}: Integer value must be a decimal string or a number, got {v!r}")
+        if isinstance(v, float):
+            n = math.floor(v + 0.5)  # Math.round, as neon-js does with numbers
+            if n != v:
+                notes.append(f"{where}: Integer {v} is rounded to {n} by neon-js")
+            if abs(v) > 2**53:
+                notes.append(f"{where}: Integer {v} is a JSON number beyond 2^53; the dApp's value may already be off")
+            return n
+        if isinstance(v, int):
+            return v
+        whole = v.split(".")[0]  # neon-js drops a fraction
+        if not re.fullmatch(r"-?[0-9]+", whole):
+            raise PreviewError(f"{where}: Integer {v!r} is not a decimal number (neon-js reads base 10)")
+        if whole != v:
+            notes.append(f"{where}: Integer {v!r} is cut to {whole} by neon-js (the fraction is dropped, not rounded)")
+        return int(whole)
+    if t in ("Hash160", "Address", "ScriptHash"):
+        if t != "ScriptHash" and isinstance(v, str) and v.startswith("N") and len(v) == 34:
+            try:
+                return address_to_le(v)
+            except ValueError as exc:
+                raise PreviewError(f"{where}: {exc}") from exc
+        b = _hexstr(v, f"{where} {t}")
+        if len(b) != 20:
+            raise PreviewError(f"{where}: {t} needs 20 bytes, got {len(b)}")
+        return b[::-1]
+    if t == "Hash256":
+        b = _hexstr(v, f"{where} Hash256")
+        if len(b) != 32:
+            raise PreviewError(f"{where}: Hash256 needs 32 bytes, got {len(b)}")
+        return b[::-1]
+    if t == "PublicKey":
+        b = _hexstr(v, f"{where} PublicKey")
+        if len(b) != 33 or b[0] not in (2, 3):
+            raise PreviewError(f"{where}: PublicKey needs a 33-byte compressed key")
+        return b
+    if t == "ByteArray":
+        if not isinstance(v, str):
+            raise PreviewError(f"{where}: ByteArray value must be hex or base64 text")
+        if _HEX.match(v):
+            return bytes.fromhex(v)
+        if _B64.match(v):
+            if v.lower().startswith("0x"):
+                notes.append(f"{where}: ByteArray {v!r} has a 0x prefix, so neon-dappkit reads it as base64, not hex")
+            return base64.b64decode(v)
+        raise PreviewError(f"{where}: ByteArray {v!r} is neither hex nor base64; neon-dappkit refuses it")
+    if t == "Array":
+        if not isinstance(v, list):
+            raise PreviewError(f"{where}: Array value must be a list")
+        return [request_arg(x, notes, f"{where}[{i}]") for i, x in enumerate(v)]
+    if t == "Map":
+        if not isinstance(v, list) or not all(isinstance(e, dict) and "key" in e and "value" in e for e in v):
+            raise PreviewError(f"{where}: Map value must be a list of {{\"key\": Arg, \"value\": Arg}}")
+        for i, e in enumerate(v):
+            if e["key"].get("type") not in ("Signature", "Boolean", "Integer", "Hash160", "Hash256", "ByteArray",
+                                            "PublicKey", "String"):
+                raise PreviewError(f"{where}: Map key {i} has type {e['key'].get('type')!r}, which neon-js refuses")
+        return _MapArg([(request_arg(e["key"], notes, f"{where}.key{i}"), request_arg(e["value"], notes, f"{where}.value{i}"))
+                        for i, e in enumerate(v)])
+    raise PreviewError(f"{where}: argument type {t!r} is not one neon-dappkit accepts")
+
+
+class _MapArg(list):
+    """(key, value) pairs; emitted as neon-js does: value, key for each entry in order, count, PACKMAP."""
+
+
+def _emit_arg(v: Any) -> bytes:
+    from .vm import BY_NAME, emit_push
+    if isinstance(v, _MapArg):
+        return b"".join(_emit_arg(val) + _emit_arg(key) for key, val in v) + emit_push(len(v)) + bytes([BY_NAME["PACKMAP"]])
+    if isinstance(v, list):
+        if not v:
+            return bytes([BY_NAME["NEWARRAY0"]])
+        return b"".join(_emit_arg(x) for x in reversed(v)) + emit_push(len(v)) + bytes([BY_NAME["PACK"]])
+    return emit_push(v)
+
+
+def load_request(text: str) -> dict[str, Any]:
+    """The request JSON; a WalletConnect envelope ({params: {request: {params: ...}}}) is unwrapped."""
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise PreviewError(f"the request is not JSON: {exc}") from None
+    for _ in range(4):
+        if not isinstance(obj, dict) or "invocations" in obj:
+            break
+        obj = obj.get("params", obj.get("request"))
+    if not isinstance(obj, dict) or not isinstance(obj.get("invocations"), list) or not obj["invocations"]:
+        raise PreviewError("the request has no \"invocations\" list (expected a neon-dappkit ContractInvocationMulti)")
+    return obj
+
+
+def build_request(req: dict[str, Any], wallet_accounts: list[str]) -> tuple[bytes, list[dict[str, Any]], dict[str, Any]]:
+    """ContractInvocationMulti -> (entry script, signers, request summary), as NeonInvoker builds them."""
+    from .vm import BY_NAME, CALL_FLAGS_ALL, emit_push, syscall_id
+    notes: list[str] = []
+    script = b""
+    for i, c in enumerate(req["invocations"]):
+        where = f"invocation {i + 1}"
+        if not isinstance(c, dict) or not isinstance(c.get("operation"), str):
+            raise PreviewError(f"{where} needs scriptHash and operation")
+        h = _hexstr(c.get("scriptHash"), f"{where} scriptHash")
+        if len(h) != 20:
+            raise PreviewError(f"{where}: scriptHash needs 20 bytes, got {len(h)}")
+        args = [request_arg(a, notes, f"{where} arg {k + 1}") for k, a in enumerate(c.get("args") or [])]
+        script += (_emit_arg(args) + emit_push(CALL_FLAGS_ALL) + emit_push(c["operation"]) + emit_push(h[::-1])
+                   + bytes([BY_NAME["SYSCALL"]]) + syscall_id("System.Contract.Call"))
+        if c.get("abortOnFail"):
+            script += bytes([BY_NAME["ASSERT"]])
+    rs = req.get("signers") or []
+    if not isinstance(rs, list):
+        raise PreviewError("\"signers\" must be a list")
+    signers: list[dict[str, Any]] = []
+    for i in range(max(len(rs), len(wallet_accounts))):  # NeonInvoker.buildMultipleSigner
+        e = rs[i] if i < len(rs) else {}
+        acct = e.get("account") or (wallet_accounts[i] if i < len(wallet_accounts) else None)
+        if not acct:
+            raise PreviewError(f"signer {i + 1} has no account: the wallet fills in its own; pass --signer YOUR_ADDRESS")
+        scopes = e.get("scopes", "CalledByEntry")
+        try:
+            names = scope_names(scopes) if isinstance(scopes, int) else parse_scopes(scopes)
+            s: dict[str, Any] = {"account": to_hash(acct), "scopes": names}
+        except (ValueError, TxFormatError) as exc:
+            raise PreviewError(f"signer {i + 1}: {exc}") from exc
+        bad = [n for n in names if n not in VALID_SCOPES]
+        if bad:
+            raise PreviewError(f"signer {i + 1}: unknown scope {bad[0]!r}")
+        if e.get("allowedContracts"):
+            s["allowedcontracts"] = [to_hash(x) for x in e["allowedContracts"]]
+        if e.get("allowedGroups"):
+            s["allowedgroups"] = list(e["allowedGroups"])
+        if e.get("rules"):
+            s["rules"] = list(e["rules"])
+        signers.append(s)
+    summary = {"invocations": len(req["invocations"]), "notes": notes,
+               "fees": {k: req[k] for k in ("extraSystemFee", "systemFeeOverride", "extraNetworkFee", "networkFeeOverride")
+                        if req.get(k) not in (None, 0)}}
+    return script, signers, summary
+
+
 # -- the run ---------------------------------------------------------------------------------------------------------
 def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transaction | None = None,
-            book: ContractBook | None = None, with_storage: bool = True) -> dict[str, Any]:
+            book: ContractBook | None = None, with_storage: bool = True,
+            request: dict[str, Any] | None = None) -> dict[str, Any]:
     book = book or ContractBook(rpc)
     book.load_natives()
     decoded = decode_script(script)
@@ -209,6 +390,20 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
             warnings.append(f"the node could not price the network fee: {netfee_error}")
         if len(tx.witnesses) not in (0, len(tx.signers)):
             errors.append(f"{len(tx.signers)} signers but {len(tx.witnesses)} witnesses")
+    if request is not None:
+        warnings.extend(request["notes"])
+        over = request["fees"].get("systemFeeOverride")
+        if over is not None and int(over) < gasconsumed:
+            errors.append(f"the request sets systemFeeOverride {gas(int(over))}, below the {gas(gasconsumed)} the script needs: "
+                          "it will FAULT on chain and the fees are still paid")
+    kept = [c for c in decoded.calls if c.result_use == "kept"]
+    stack = inv.get("stack") or []
+    if state == "HALT" and decoded.exact and len(kept) == len(stack):
+        for c, item in zip(kept, stack):
+            if c.method == "transfer" and item.get("type") == "Boolean" and item.get("value") is False:
+                name = (book.get(c.contract).name if book.get(c.contract) else c.contract)
+                warnings.append(f"call #{c.index + 1} {name}.transfer returns false: nothing is transferred, yet the "
+                                "transaction succeeds and its fees are paid (balance too low, or the sender did not sign)")
     if not signers:
         warnings.append("no signer given: any CheckWitness in the call fails (use --signer)")
     if decoded.calls and not decoded.exact:
@@ -219,6 +414,7 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
 
     model: dict[str, Any] = {
         "kind": "preview",
+        "request": request,
         "height": height,
         "hash": tx.hash if tx is not None else None,
         "size": tx.size if tx is not None else None,

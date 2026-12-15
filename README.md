@@ -7,6 +7,7 @@ needs a NeoGo node (the default public COZ nodes are); see [Requirements and lim
 pip install git+https://github.com/apeirs/n3-trace
 n3-trace tx 0x45221017442f49751845059878b0ac3f08ba36c918510c181eae50fed14dd6ea
 n3-trace preview --call gas transfer NXV… NYm… 0.5 null --signer NXV…
+n3-trace preview --request @request.json --signer NXV…      # what a dApp asks your wallet to sign
 ```
 
 For one transaction, `n3-trace tx` gives you:
@@ -18,8 +19,9 @@ For one transaction, `n3-trace tx` gives you:
   of its block when needed), checked against the real execution. When it matches the chain in state, gas and
   events, it yields the contract call tree and the storage writes with their values before and after.
 
-`n3-trace preview` does the same for a transaction that is not on chain yet: raw bytes from a wallet or dApp, an
-entry script, or a single call typed on the command line. It says whether the transaction would succeed, be
+`n3-trace preview` does the same for a transaction that is not on chain yet: raw bytes from a wallet or dApp, the
+invocation request a dApp sends to a wallet (neon-dappkit / WalletConnect JSON), an entry script, or a single call
+typed on the command line. It says whether the transaction would succeed, be
 rejected, or FAULT, and why.
 
 No keys, nothing signed or sent, no indexer, no dependencies beyond the Python standard library (3.10+).
@@ -224,6 +226,59 @@ What the signers' balances do
 - the network fee against `calculatenetworkfee` (signed transactions);
 - that the signer and witness counts match;
 - the signer scopes.
+
+### `preview --request`: what a dApp asks your wallet to sign
+
+A Neo N3 dApp does not hand the wallet a transaction. Through WalletConnect it sends a request, a
+[neon-dappkit](https://github.com/CityOfZion/neon-dappkit) `ContractInvocationMulti`: contract calls with typed
+arguments, signers and scopes. The wallet builds the entry script from it with neon-js and asks you to approve.
+`--request` takes that JSON (as is, or inside its WalletConnect envelope), builds the same script, and previews it.
+`--signer` fills in the account the request leaves to the wallet.
+
+The script is built as neon-js builds it, quirks included, and the quirks are named: a Boolean given as the text
+`"false"` is signed as `true` (`!!value`), an Integer `"1.9"` as `1` (the fraction is dropped), a JSON number is
+rounded, and a ByteArray `"0xab"` is read as base64, not hex. `scripts/request_roundtrip.py` checks the encoder on
+real transactions: it writes each recent mainnet entry script that a dApp request can express as that request,
+builds it again, and compares the bytes. On the 300 transactions of mainnet blocks 15,720,012-15,733,604
+(2026-12-15): 289 identical, 9 not plain calls, and 2 different: both GAS transfers whose signer pushes the amount
+as a 32-byte `PUSHINT256` (119.89 and 124.1235 GAS), where neon-js uses the smallest size.
+
+A Flamingo swap request, rebuilt from mainnet transaction 0x4829507c…465d and previewed a day later
+(`scripts/request_roundtrip.py --export TXID` writes it):
+
+```
+$ n3-trace preview --request @swap-request.json      # exit code 3
+Preview on the state after block 15,733,758: would FAIL
+  built from a dApp request: 1 invocation, encoded as neon-js does (145 B script)
+  gas needed 0.00097292
+  X the script FAULTs: at instruction 268 (ASSERT): ASSERT failed
+  faulted in: FlamingoSwapRouter, function at 239 (0x41ee5907…26af) at instruction 268 (ASSERT)
+  …
+Signers (1)
+  1. NNhcouqdeKPiuE4SWiuAPau33cdaRQ24yf  CustomContracts
+        CustomContracts: FlamingoSwapRouter (0x41ee590749816ef96a2adde02c375b8f64cb26af), GasToken (0xd2a4cff31913016155e38e474a2c06d08be276cf), FreeTheBird (0xf85f93d672cbf79f7749fb50a2d46a48421d7e71), FlamingoSwapPair (0x683dc96420041cb70adbda64eff4fa8f3e6173b9)
+…
+Events (1)
+  FlamingoSwapRouter.Fault(message='Exceeded the deadline', paras=null)
+```
+
+A transfer whose result the request does not check (no `abortOnFail`) HALTs even when it moves nothing, and the
+fees are still paid. The preview says so (mainnet transaction 0x31dc636e…09e5 as a request, after its sender's GAS
+had left):
+
+```
+$ n3-trace preview --request @tests/fixtures/request-gas-transfer.json
+Preview on the state after block 15,733,770: would succeed
+  built from a dApp request: 1 invocation, encoded as neon-js does (94 B script)
+  gas needed 0.00215925
+  ! call #1 GasToken.transfer returns false: nothing is transferred, yet the transaction succeeds and its fees are paid (balance too low, or the sender did not sign)
+
+What the signers' balances do
+  no token leaves or reaches a signer (fees aside)
+```
+
+A `systemFeeOverride` below the gas the script needs is an error (the transaction would FAULT on chain with its
+fees paid); `extraSystemFee` and the network-fee fields are shown.
 
 ### Signer scopes, gas surprises
 
@@ -481,7 +536,8 @@ technique without the tool.
 | `--network mainnet\|testnet` | the public COZ NeoGo nodes (default mainnet) |
 | `--rpc URL` | your own node; repeat for failover. The `tx` replay needs a NeoGo node (`invokescripthistoric`) |
 | `--at HEIGHT\|latest` | `tx`: replay on another state |
-| `--signer ACCOUNT[:SCOPES]`, `--allow C` | `preview`: signers for `--script`/`--call` (default `CalledByEntry`) |
+| `--signer ACCOUNT[:SCOPES]`, `--allow C` | `preview`: signers for `--script`/`--call` (default `CalledByEntry`); with `--request`, the wallet's accounts |
+| `--request JSON` | `preview`: a neon-dappkit / WalletConnect `ContractInvocationMulti` (`-` = stdin, `@FILE`) |
 | `--json` | everything above as JSON (values typed: hashes big-endian, amounts as integers) |
 | `--no-storage` | skip storage writes |
 | `--tree-lines N`, `--storage-rows N` | how much to print (0 = all) |
@@ -548,7 +604,7 @@ N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v           #
 The fixtures in `tests/fixtures/` are recorded RPC answers for thirteen mainnet transactions (a GAS transfer, a
 swap, three order-book trades, a two-signer NEO transfer, an overpaid fee, a bridge withdrawal, a stake keyed by
 its tx hash, a NEO transfer after another to the same account in its block, a NEX transfer whose receiver
-ABORTs, a 2022 GAS payment that a market's `onNEP17Payment` THROWs on), a 100-block `faults` scan, four previews and a testnet `transfers` comparison (`transfers-a.json`, `transfers-b.json`: one tape per node). `neofs-epoch.json` and `neofs-settle.json` hold a trimmed NeoFS mainnet epoch with its `newEpoch` replays and four settlement transactions. `test_fault.py` also builds small contracts by hand for the
+ABORTs, a 2022 GAS payment that a market's `onNEP17Payment` THROWs on), a 100-block `faults` scan, five previews (one from a dApp request, `request-gas-transfer.json`) and a testnet `transfers` comparison (`transfers-a.json`, `transfers-b.json`: one tape per node). `neofs-epoch.json` and `neofs-settle.json` hold a trimmed NeoFS mainnet epoch with its `newEpoch` replays and four settlement transactions. `test_fault.py` also builds small contracts by hand for the
 three FAULT causes, which recent mainnet blocks do not contain (see below).
 The CLI can record new ones with the hidden `--record FILE` option and play them back with `--replay FILE`.
 

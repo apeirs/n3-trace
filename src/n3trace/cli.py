@@ -13,7 +13,7 @@ from .chain import ContractBook
 from .codec import b64d, b64e, to_hash
 from .fault import ScanError, progress_printer, scan
 from .neofs import epoch_report
-from .preview import PreviewError, build_call, parse_signer, preview, resolve_contract
+from .preview import PreviewError, build_call, build_request, load_request, parse_signer, preview, resolve_contract
 from .rpc import RecordingRpc, ReplayRpc, Rpc, RpcError
 from .script import decode_script
 from .transfers import TransfersError, compare
@@ -70,14 +70,20 @@ def cmd_tx(args: argparse.Namespace) -> int:
 
 
 def cmd_preview(args: argparse.Namespace) -> int:
-    given = [x for x in (args.raw, args.script, args.call) if x]
+    given = [x for x in (args.raw, args.script, args.call, args.request) if x]
     if len(given) != 1:
-        raise PreviewError("give exactly one of: raw transaction bytes, --script, or --call CONTRACT METHOD [ARG...]")
+        raise PreviewError("give exactly one of: raw transaction bytes, --script, --request FILE, or --call CONTRACT METHOD [ARG...]")
     rpc = _rpc(args)
     try:
         book = ContractBook(rpc)
         tx = None
-        if args.raw:
+        request = None
+        if args.request:
+            if args.allow:
+                raise PreviewError("a request carries its own allowedContracts; drop --allow")
+            accounts = [parse_signer(s)["account"] for s in args.signer or []]
+            script, signers, request = build_request(load_request(_read_input(args.request)), accounts)
+        elif args.raw:
             if args.signer:
                 raise PreviewError("a raw transaction carries its own signers; drop --signer")
             tx = parse_transaction(decode_input(_read_input(args.raw)))
@@ -91,7 +97,7 @@ def cmd_preview(args: argparse.Namespace) -> int:
                     raise PreviewError("--call needs CONTRACT METHOD [ARG...]")
                 contract, method, *rest = args.call
                 script = build_call(book, contract, method, rest)
-        m = preview(rpc, script, signers, tx=tx, book=book, with_storage=not args.no_storage)
+        m = preview(rpc, script, signers, tx=tx, book=book, with_storage=not args.no_storage, request=request)
     finally:
         _save(rpc, args)
     _emit(m, args, render.preview(m, args.tree_lines, args.storage_rows))
@@ -244,6 +250,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("raw", nargs="?", help="raw transaction, hex or base64, signed or not ('-' = stdin, @FILE = file)")
     p.add_argument("--script", metavar="SCRIPT", help="entry script, hex or base64, instead of a whole transaction")
     p.add_argument("--call", nargs="+", metavar="ARG", help="CONTRACT METHOD [ARG...]: one call, arguments checked against the ABI")
+    p.add_argument("--request", metavar="JSON", help="the invocation request a dApp sends a wallet (neon-dappkit / WalletConnect "
+                   "ContractInvocationMulti; '-' = stdin, @FILE = file); --signer fills accounts the request leaves to the wallet")
     p.add_argument("--signer", action="append", metavar="ACCOUNT[:SCOPES]",
                    help="signer for --script/--call (repeat; default scope CalledByEntry)")
     p.add_argument("--allow", action="append", metavar="CONTRACT", help="allowed contract for a CustomContracts signer")

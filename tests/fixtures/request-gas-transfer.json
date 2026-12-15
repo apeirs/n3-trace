@@ -1,0 +1,32 @@
+{
+  "invocations": [
+    {
+      "scriptHash": "0xd2a4cff31913016155e38e474a2c06d08be276cf",
+      "operation": "transfer",
+      "args": [
+        {
+          "type": "Hash160",
+          "value": "NWRESPvNzRKpQYC1JFscDp5mMaSdTEZC4P"
+        },
+        {
+          "type": "Hash160",
+          "value": "NdJbpKzsxT3UtHDDQnfgMWemsvuh7Tj64J"
+        },
+        {
+          "type": "Integer",
+          "value": "36349746251"
+        },
+        {
+          "type": "Any",
+          "value": null
+        }
+      ]
+    }
+  ],
+  "signers": [
+    {
+      "account": "0x7e7dc692c54697565da056c7af5dbf92840d3a73",
+      "scopes": "CalledByEntry"
+    }
+  ]
+}
