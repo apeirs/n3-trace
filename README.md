@@ -239,7 +239,7 @@ The script is built as neon-js builds it, quirks included, and the quirks are na
 `"false"` is signed as `true` (`!!value`), an Integer `"1.9"` as `1` (the fraction is dropped), a JSON number is
 rounded, and a ByteArray `"0xab"` is read as base64, not hex. `scripts/request_roundtrip.py` checks the encoder on
 real transactions: it writes each recent mainnet entry script that a dApp request can express as that request,
-builds it again, and compares the bytes. On the 300 transactions of mainnet blocks 15,720,012-15,733,604
+builds it again, and compares the bytes. On the 300 transactions of mainnet blocks 15,720,701-15,734,096
 (2026-12-15): 289 identical, 9 not plain calls, and 2 different: both GAS transfers whose signer pushes the amount
 as a 32-byte `PUSHINT256` (119.89 and 124.1235 GAS), where neon-js uses the smallest size.
 
