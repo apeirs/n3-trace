@@ -62,7 +62,14 @@ class Encoding(unittest.TestCase):
                                       {"key": {"type": "String", "value": "b"}, "value": {"type": "Array", "value": []}}]}]}]}
         script, _, _ = build_request(req, [SENDER])
         # neon-js emitMap: value, key per entry in order, then count and PACKMAP; then the args array of 1.
-        self.assertTrue(script.hex().startswith("110c0161" "c20c0162" "12be" "11c0"))
+        self.assertTrue(script.hex().startswith("110c0161" "10c00c0162" "12be" "11c0"))
+
+    def test_empty_array_argument_is_push0_pack(self):
+        # neon-js emitPush([]) = PUSH0 PACK; NEWARRAY0 only stands for an empty top-level args list.
+        one = {"invocations": [{"scriptHash": GAS, "operation": "x", "args": [{"type": "Array", "value": []}]}]}
+        self.assertTrue(build_request(one, [SENDER])[0].hex().startswith("10c011c01f"))  # = neon-dappkit buildScriptHex
+        none = {"invocations": [{"scriptHash": GAS, "operation": "x", "args": []}]}
+        self.assertTrue(build_request(none, [SENDER])[0].hex().startswith("c21f"))
 
     def test_signers(self):
         req = dict(REQUEST, signers=[{"account": SENDER, "scopes": "CalledByEntry, CustomContracts",

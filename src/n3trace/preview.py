@@ -258,12 +258,13 @@ class _MapArg(list):
     """(key, value) pairs; emitted as neon-js does: value, key for each entry in order, count, PACKMAP."""
 
 
-def _emit_arg(v: Any) -> bytes:
+def _emit_arg(v: Any, top: bool = False) -> bytes:
+    """neon-js emitContractCall: NEWARRAY0 only for an empty top-level args list; an empty Array argument is PUSH0 PACK."""
     from .vm import BY_NAME, emit_push
     if isinstance(v, _MapArg):
         return b"".join(_emit_arg(val) + _emit_arg(key) for key, val in v) + emit_push(len(v)) + bytes([BY_NAME["PACKMAP"]])
     if isinstance(v, list):
-        if not v:
+        if not v and top:
             return bytes([BY_NAME["NEWARRAY0"]])
         return b"".join(_emit_arg(x) for x in reversed(v)) + emit_push(len(v)) + bytes([BY_NAME["PACK"]])
     return emit_push(v)
@@ -297,7 +298,7 @@ def build_request(req: dict[str, Any], wallet_accounts: list[str]) -> tuple[byte
         if len(h) != 20:
             raise PreviewError(f"{where}: scriptHash needs 20 bytes, got {len(h)}")
         args = [request_arg(a, notes, f"{where} arg {k + 1}") for k, a in enumerate(c.get("args") or [])]
-        script += (_emit_arg(args) + emit_push(CALL_FLAGS_ALL) + emit_push(c["operation"]) + emit_push(h[::-1])
+        script += (_emit_arg(args, top=True) + emit_push(CALL_FLAGS_ALL) + emit_push(c["operation"]) + emit_push(h[::-1])
                    + bytes([BY_NAME["SYSCALL"]]) + syscall_id("System.Contract.Call"))
         if c.get("abortOnFail"):
             script += bytes([BY_NAME["ASSERT"]])
