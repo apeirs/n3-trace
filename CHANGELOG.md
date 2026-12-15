@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-15)
+
+- `neofs-epoch [--epoch N] [--last K]`: what a NeoFS FS-chain epoch costs in GAS. Per epoch, every transaction
+  grouped by entry-script call (`netmap.newEpoch`, `settleContainerPayment`, ...) with GAS used, system fee and
+  network fee; `newEpoch` replayed on the current state and split by contract call; the balance walk's cost per
+  account, as a mean and as the marginal cost of one more account. On NeoFS mainnet epochs 45211-45212: 343
+  settlement transactions per epoch, 420.3185893 GAS used, 462.35044823 system fee, 372.6425059 network fee;
+  `newEpoch` 5.8544476 GAS, of which `balance.newEpoch` 5.2842327 (114 accounts, 0.0450972 per added account).
+- `--network fs-mainnet|fs-testnet`: the public NeoFS FS-chain nodes (default for `neofs-epoch`).
+
 ## 0.4.1 (2026-12-12)
 
 - C# neo-cli nodes: `preview` and `tx --at latest` no longer crash (neo-cli returns `invokedcontracts` as one object,

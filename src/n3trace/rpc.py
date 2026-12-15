@@ -18,6 +18,8 @@ from . import __version__
 NETWORKS = {
     "mainnet": [f"https://mainnet{i}.neo.coz.io:443" for i in (1, 2, 3, 4, 5)],
     "testnet": ["https://testnet1.neo.coz.io:443", "https://testnet2.neo.coz.io:443"],
+    "fs-mainnet": [f"https://rpc{i}.morph.fs.neo.org:40341" for i in range(1, 8)],  # NeoFS FS chains
+    "fs-testnet": [f"https://rpc{i}.morph.t5.fs.neo.org:51331" for i in range(1, 8)],
 }
 
 USER_AGENT = f"n3-trace/{__version__} (+https://github.com/apeirs/n3-trace)"
@@ -64,7 +66,7 @@ class Rpc:
         if extra:
             return cls(extra, **kw)
         if network not in NETWORKS:
-            raise ValueError(f"unknown network {network!r} (use mainnet, testnet or --rpc URL)")
+            raise ValueError(f"unknown network {network!r} (use {', '.join(NETWORKS)} or --rpc URL)")
         return cls(NETWORKS[network], **kw)
 
     # -- transport -----------------------------------------------------------
@@ -153,7 +155,8 @@ def _slim(method: str, result: Any) -> Any:
         return [_contract_state(st) for st in result]
     if method == "getblock" and isinstance(result, dict):
         out = {k: result[k] for k in ("hash", "index", "time", "primary") if k in result}
-        out["tx"] = [{"hash": t.get("hash")} if isinstance(t, dict) else t for t in result.get("tx") or []]
+        keep = ("hash", "sysfee", "netfee", "script", "signers")  # what neofs-epoch reads; other commands need the hash only
+        out["tx"] = [{k: t[k] for k in keep if k in t} if isinstance(t, dict) else t for t in result.get("tx") or []]
         return out
     if method == "getstateroot" and isinstance(result, dict):
         return {k: result[k] for k in ("index", "roothash") if k in result}

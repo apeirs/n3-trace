@@ -357,3 +357,66 @@ def transfers(m: dict[str, Any]) -> str:
                                     "not a transaction's; NeoGo's getnep17transfers lists these, neo-cli 3.10's TokensTracker does not",
         }.get(v, v))
     return o.text()
+
+
+# -- neofs-epoch -------------------------------------------------------------------------------------------------------
+def _pct(part: int, total: int) -> str:
+    return f"{100 * part / total:5.1f}%" if total else "     "
+
+
+def neofs_epoch(m: dict[str, Any]) -> str:
+    o = Out()
+    eps = m["epochs"]
+    span = f"{eps[0]['epoch']}" if len(eps) == 1 else f"{eps[0]['epoch']}-{eps[-1]['epoch']}"
+    o(f"NeoFS epoch{'s' if len(eps) > 1 else ''} {span} (netmap {short(m['netmap'])}, current epoch {m['current_epoch']})")
+    o(f"  {'':<42}{'newEpoch':<13}{'settleContainerPayment':>50}")
+    o(f"  {'epoch':<7}{'blocks':<25}{'txs':>5}     {'GAS used':<13}{'txs':>5}{'GAS used':>15}{'system fee':>15}{'network fee':>15}")
+    for e in eps:
+        ne = ", ".join(g(x["gasconsumed"]) + ("" if x["state"] == "HALT" else f" {x['state']}") for x in e["newepoch"]) or "none"
+        st = e["settle"]
+        span = f"{e['from']:,}-{e['to']:,}{'' if e['complete'] else '+'}"
+        o(f"  {e['epoch']:<7}{span:<25}{e['transactions']:>5}     {ne:<13}"
+          f"{st['count']:>5}{g(st['gasconsumed']):>15}{g(st['sysfee']):>15}{g(st['netfee']):>15}")
+    if any(not e["complete"] for e in eps):
+        o("  + the current epoch, read up to the latest block")
+    merged: dict[str, dict[str, Any]] = {}
+    for e in eps:
+        for gr in e["groups"]:
+            t = merged.setdefault(gr["calls"], {"calls": gr["calls"], "count": 0, "faulted": 0, "false": 0, "gasconsumed": 0,
+                                                "sysfee": 0, "netfee": 0, "min": gr["min"], "max": gr["max"], "medians": []})
+            for k in ("count", "faulted", "false", "gasconsumed", "sysfee", "netfee"):
+                t[k] += gr[k]
+            t["min"], t["max"] = min(t["min"], gr["min"]), max(t["max"], gr["max"])
+            t["medians"].append(gr["median"])
+    o.head(f"Transactions by entry-script call ({plural(len(eps), 'epoch')})")
+    for t in sorted(merged.values(), key=lambda x: (-x["count"], x["calls"])):
+        bad = (f", {t['faulted']:,} FAULT" if t["faulted"] else "") + (f", {t['false']:,} returned false" if t["false"] else "")
+        med = (f"median {g(t['medians'][0])}" if len(t["medians"]) == 1 else
+               "medians per epoch " + "/".join(g(x) for x in t["medians"]) if len(t["medians"]) <= 3 else
+               f"median {g(t['medians'][-1])} in the last epoch")
+        o(f"  {t['count']:>6}  {cut(t['calls'], 100)}{bad}")
+        o(f"          GAS used {g(t['gasconsumed'])} (min {g(t['min'])}, {med}, max {g(t['max'])}); "
+          f"system fee {g(t['sysfee'])}; network fee {g(t['netfee'])}")
+    s = m.get("split")
+    if not s:
+        return o.text()
+    if s.get("error"):
+        o.head(f"newEpoch split: not measured ({s['error']})")
+        return o.text()
+    last = next((x for e in reversed(eps) for x in reversed(e["newepoch"])), None)
+    cmp = ""
+    if last is not None:
+        same = "same" if last["gasconsumed"] == s["total"] else f"{s['total'] - last['gasconsumed']:+,} datoshi"
+        cmp = f"; on chain, epoch {next(e['epoch'] for e in reversed(eps) if e['newepoch'])} used {g(last['gasconsumed'])}: {same}"
+    o.head(f"newEpoch({s['epoch']}) replayed on the state after block {s['state_after']:,}{cmp}")
+    o(f"  {g(s['total']):>12}  100.0%  netmap.newEpoch, whole")
+    for p in s["parts"]:
+        o(f"  {g(p['gas']):>12}  {_pct(p['gas'], s['total'])}  {p['name']}.newEpoch, called on its own")
+    o(f"  {g(s['netmap_rest']):>12}  {_pct(s['netmap_rest'], s['total'])}  the rest: netmap's own code and its native calls")
+    o("  calls from netmap: " + ", ".join(f"{k} x{v}" if v > 1 else k for k, v in s["calls"].items()))
+    if "accounts" in s:
+        mean = f"{g(s['per_account_mean'])} GAS per account on average" if s.get("per_account_mean") is not None else "no mean"
+        marg = (f"; one more account adds {g(s['per_account_marginal'])} GAS (replay after minting to a new account)"
+                if s.get("per_account_marginal") is not None else "")
+        o(f"  balance walk: {plural(s['accounts'], 'account')}, {mean}{marg}")
+    return o.text()
