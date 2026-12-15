@@ -398,6 +398,55 @@ the block's `OnPersist` step; neo-cli 3.10's TokensTracker does not, and those g
 diagnosed. The command only reads: it compares two nodes' answers and does not say which of the two index
 bugs or settings caused the gap.
 
+### `neofs-epoch`: what a NeoFS epoch costs in GAS
+
+On a NeoFS FS chain the Inner Ring sends `netmap.newEpoch` every epoch (about an hour on mainnet), and the
+settlement sends `settleContainerPayment` transactions (343 per epoch on mainnet in December 2026).
+`n3-trace neofs-epoch` reads every transaction of the epoch's blocks and replays `newEpoch` on the current state to split its cost by contract:
+
+```
+$ n3-trace neofs-epoch --epoch 45212 --last 2
+NeoFS epochs 45211-45212 (netmap 0x7c5bdb23…1df1, current epoch 45213)
+                                            newEpoch                                 settleContainerPayment
+  epoch  blocks                     txs     GAS used       txs       GAS used     system fee    network fee
+  45211  21,435,731-21,435,925      448     5.8544476      343    420.3185893   462.35044823    372.6425059
+  45212  21,435,926-21,436,129      517     5.8544476      343    420.3185893   462.35044823    372.6425059
+
+Transactions by entry-script call (2 epochs)
+     686  NeoFS Balance.settleContainerPayment, 2 returned false
+          GAS used 840.6371786 (min 0.4298287, medians per epoch 1.4687911/1.4687911, max 2.1213467); system fee 924.70089646; network fee 745.2850118
+  ...
+       2  NeoFS Netmap.newEpoch
+          GAS used 11.7088952 (min 5.8544476, medians per epoch 5.8544476/5.8544476, max 5.8544476); system fee 12.87978472; network fee 2.1719826
+
+newEpoch(45214) replayed on the state after block 21,436,146; on chain, epoch 45212 used 5.8544476: same
+     5.8544476  100.0%  netmap.newEpoch, whole
+     5.2842327   90.3%  NeoFS Balance.newEpoch, called on its own
+     0.5702149    9.7%  the rest: netmap's own code and its native calls
+  calls from netmap: NeoToken, StdLib x6, NeoFS Balance, LedgerContract
+  balance walk: 114 accounts, 0.04635291 GAS per account on average; one more account adds 0.0450972 GAS (replay after minting to a new account)
+```
+
+Real run, NeoFS mainnet FS chain (default `--network fs-mainnet`, NeoGo 0.124.0), 2026-12-15, 7.5 s. Read it as:
+
+- Epoch `e` runs from block `getEpochBlock(e) + 1`, which holds its `newEpoch` transaction, to `getEpochBlock(e + 1)`.
+  The netmap contract comes from the chain's NNS (`netmap.neofs`), or `--netmap HASH`.
+- Every transaction is grouped by the calls its entry script makes, with its GAS used (`gasconsumed` from the
+  application log), system fee and network fee. Default: the last complete epoch; `--epoch N --last K` reads K
+  epochs ending at N. A `+` after the block range marks the current epoch, read up to the latest block.
+- The split: the public FS-chain nodes refuse historic invocations (`failed to create historic VM`), so `newEpoch(current + 1)` is replayed on the
+  current state with the signers of the last `newEpoch` transaction, then each NeoFS contract it calls with a
+  `newEpoch` method is called on its own, and the rest is netmap's own code and its native calls. Each call runs
+  between two `System.Runtime.GasLeft` syscalls, so the entry script's own cost is left out; the whole call
+  reproduces the on-chain GAS exactly when the state has not changed since (`same`).
+- The balance walk: `newEpoch` of the balance contract reads every account (one `StdLib` call each). The mean is
+  its GAS divided by the accounts; the marginal cost is measured by replaying `newEpoch` once more after the same
+  script first mints 1 unit to an account that has none. On mainnet that step, 0.0450972 GAS, equals the on-chain
+  rise from epoch 45171 (5.8093504) to 45172 (5.8544476).
+
+Exit code `0`, or `2` if an epoch is out of range or any block or log cannot be read (no partial result).
+`--no-replay` skips the split; `--json` gives every group per epoch.
+
 ## How it works
 
 | Step | RPC |
@@ -415,6 +464,7 @@ bugs or settings caused the gap.
 | why | the faulting contract's manifest: declared events, `permissions`, `supportedstandards` |
 | `transfers` | `getnep17transfers` on both nodes; for each transfer only one lists, `getblock` on both and `getapplicationlog` on the node that lacks it |
 | `faults` | `getblock` (verbose) and `getapplicationlog` in batches of 40, at most `--jobs` requests at a time |
+| `neofs-epoch` | NNS `resolve` (`netmap.neofs`, `balance.neofs`), netmap `epoch` and `getEpochBlock`, then as `faults`; the split: `invokescript` with `GasLeft` before and after each call |
 
 The entry script is decoded by a small symbolic NeoVM pass. It covers the `PUSH… PACK PUSH15 PUSHDATA SYSCALL
 System.Contract.Call` pattern that wallets and SDKs emit, results passed between calls, and ASSERTs on results.
@@ -437,6 +487,7 @@ technique without the tool.
 | `--tree-lines N`, `--storage-rows N` | how much to print (0 = all) |
 | `--against URL`, `--since MS`, `--until MS` | `transfers`: the reference node (`--rpc`/`--network` is the node in doubt), and the time window |
 | `--blocks A-B`, `--last N`, `--jobs N` | `faults`: the block range, and how many requests run at once (default 3, at most one per endpoint) |
+| `--epoch N`, `--last K`, `--netmap HASH`, `--no-replay` | `neofs-epoch`: the epochs (default the last complete one), the netmap contract (default from NNS), skip the split. `--network fs-mainnet\|fs-testnet` picks the public NeoFS FS-chain nodes (the default for this command) |
 
 Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. `transfers` exits `0` when the two lists match and `3` when they differ. `faults` exits `0` when the
 scan completed, whatever it found, and `2` if any block or log could not be read: it never prints a partial result. A CI step can run
@@ -497,7 +548,7 @@ N3_LIVE=1 PYTHONPATH=src:tests python -m unittest tests.test_live -v           #
 The fixtures in `tests/fixtures/` are recorded RPC answers for thirteen mainnet transactions (a GAS transfer, a
 swap, three order-book trades, a two-signer NEO transfer, an overpaid fee, a bridge withdrawal, a stake keyed by
 its tx hash, a NEO transfer after another to the same account in its block, a NEX transfer whose receiver
-ABORTs, a 2022 GAS payment that a market's `onNEP17Payment` THROWs on), a 100-block `faults` scan, four previews and a testnet `transfers` comparison (`transfers-a.json`, `transfers-b.json`: one tape per node). `test_fault.py` also builds small contracts by hand for the
+ABORTs, a 2022 GAS payment that a market's `onNEP17Payment` THROWs on), a 100-block `faults` scan, four previews and a testnet `transfers` comparison (`transfers-a.json`, `transfers-b.json`: one tape per node). `neofs-epoch.json` and `neofs-settle.json` hold a trimmed NeoFS mainnet epoch with its `newEpoch` replays and four settlement transactions. `test_fault.py` also builds small contracts by hand for the
 three FAULT causes, which recent mainnet blocks do not contain (see below).
 The CLI can record new ones with the hidden `--record FILE` option and play them back with `--replay FILE`.
 

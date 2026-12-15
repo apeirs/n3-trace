@@ -1,4 +1,4 @@
-"""Command line interface: n3-trace tx | preview | block | faults | transfers | disasm."""
+"""Command line interface: n3-trace tx | preview | block | faults | transfers | neofs-epoch | disasm."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from . import __version__, render
 from .chain import ContractBook
 from .codec import b64d, b64e, to_hash
 from .fault import ScanError, progress_printer, scan
+from .neofs import epoch_report
 from .preview import PreviewError, build_call, parse_signer, preview, resolve_contract
 from .rpc import RecordingRpc, ReplayRpc, Rpc, RpcError
 from .script import decode_script
@@ -152,6 +153,19 @@ def cmd_transfers(args: argparse.Namespace) -> int:
     return EXIT_OK if m["identical"] else EXIT_FAULT
 
 
+def cmd_neofs_epoch(args: argparse.Namespace) -> int:
+    rpc = _rpc(args)
+    try:
+        show = None if args.json else progress_printer()
+        m = epoch_report(rpc, args.epoch, args.last, args.netmap, jobs=args.jobs, progress=show, replay=not args.no_replay)
+        if show:
+            show("")
+    finally:
+        _save(rpc, args)
+    _emit(m, args, render.neofs_epoch(m))
+    return EXIT_OK
+
+
 def cmd_disasm(args: argparse.Namespace) -> int:
     ref = _read_input(args.input).strip()
     source = "script"
@@ -199,7 +213,7 @@ def cmd_disasm(args: argparse.Namespace) -> int:
 
 # -- parser -------------------------------------------------------------------------------------------------------------
 def _common(p: argparse.ArgumentParser, output: bool = True) -> None:
-    p.add_argument("--network", default="mainnet", help="mainnet (default) or testnet")
+    p.add_argument("--network", default="mainnet", help="mainnet (default), testnet, fs-mainnet or fs-testnet (NeoFS FS chains)")
     p.add_argument("--rpc", action="append", metavar="URL", help="RPC endpoint (repeat for failover); replays need a NeoGo node")
     p.add_argument("--timeout", type=float, default=30.0, help="seconds per HTTP request (default 30)")
     p.add_argument("--json", action="store_true", help="JSON output")
@@ -257,6 +271,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--replay-against", metavar="FILE", help=argparse.SUPPRESS)
     _common(p, output=False)
     p.set_defaults(func=cmd_transfers)
+
+    p = sub.add_parser("neofs-epoch", help="what a NeoFS FS-chain epoch costs: newEpoch split by contract, settlement txs, balance walk")
+    p.add_argument("--epoch", type=int, metavar="N", help="epoch to read (default: the last complete one)")
+    p.add_argument("--last", type=int, default=1, metavar="K", help="K epochs ending at --epoch (default 1)")
+    p.add_argument("--netmap", metavar="HASH", help="netmap contract (default: netmap.neofs from the chain's NNS)")
+    p.add_argument("--jobs", type=int, default=3, metavar="N", help="parallel requests, one per endpoint (default 3)")
+    p.add_argument("--no-replay", action="store_true", help="skip the newEpoch replay on the current state")
+    _common(p, output=False)
+    p.set_defaults(func=cmd_neofs_epoch, network="fs-mainnet")
 
     p = sub.add_parser("disasm", help="NeoVM listing of a script, a transaction's entry script, or a contract")
     p.add_argument("input", help="script (hex/base64), transaction hash, contract hash/address, or native name like GasToken")

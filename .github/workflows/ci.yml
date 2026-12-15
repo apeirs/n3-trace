@@ -39,6 +39,8 @@ jobs:
           n3-trace transfers NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu --replay tests/fixtures/transfers-a.json \
             --replay-against tests/fixtures/transfers-b.json > transfers.txt || test $? -eq 3
           grep -q "13  index gap" transfers.txt
+          n3-trace neofs-epoch --epoch 45212 --replay tests/fixtures/neofs-epoch.json > neofs.txt
+          grep -q "one more account adds 0.0450972 GAS" neofs.txt
           set +e
           n3-trace preview @tests/fixtures/tx-gas-transfer.raw --replay tests/fixtures/preview-raw.json > raw.txt
           test $? -eq 3 && grep -q "validUntilBlock 14832441 has passed" raw.txt

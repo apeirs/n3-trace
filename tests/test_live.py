@@ -82,5 +82,18 @@ class Testnet(unittest.TestCase):
         self.assertEqual(m["block"]["index"], h)
 
 
+@unittest.skipUnless(LIVE, "set N3_LIVE=1 to run live checks")
+class NeoFSMainnet(unittest.TestCase):
+    def test_neofs_epoch(self):
+        from n3trace.neofs import epoch_report
+        m = epoch_report(Rpc.for_network("fs-mainnet", [], timeout=30))
+        e = m["epochs"][0]
+        self.assertTrue(e["complete"])
+        self.assertEqual(len(e["newepoch"]), 1)
+        self.assertGreater(e["settle"]["count"], 0)
+        self.assertGreater(m["split"]["total"], 0, m["split"])
+        self.assertGreater(m["split"]["accounts"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
