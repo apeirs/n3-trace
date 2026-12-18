@@ -7,7 +7,7 @@ from helpers import FAULT_RANGE, FAULT_RECEIVER, SWAP
 
 from n3trace.chain import ContractBook
 from n3trace.fault import scan
-from n3trace.preview import build_call, parse_signer, preview
+from n3trace.preview import build_call, build_request, parse_signer, preview
 from n3trace.rpc import Rpc, RpcError
 from n3trace.trace import trace_tx
 
@@ -44,6 +44,14 @@ class Mainnet(unittest.TestCase):
         m = preview(self.rpc, script, [], book=book)
         self.assertEqual(m["verdict"], "HALT")
         self.assertEqual(m["storage"], [])
+
+    def test_preview_request(self):
+        req = {"invocations": [{"scriptHash": "0xef4073a0f2b305a38ec4050e4d3d28bc40ea63f5", "operation": "balanceOf",
+                                "args": [{"type": "Hash160", "value": "NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq"}]}]}
+        script, signers, summary = build_request(req, ["NLV8G6yrNsroQwmzTzrA9GSNJcv1BRiZtq"])
+        m = preview(self.rpc, script, signers, request=summary)
+        self.assertEqual(m["verdict"], "HALT")
+        self.assertEqual(m["result"]["stack"][0]["type"], "Integer")
 
     def test_faults_scan(self):
         m = scan(self.rpc, *FAULT_RANGE)

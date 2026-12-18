@@ -44,6 +44,9 @@ jobs:
           set +e
           n3-trace preview @tests/fixtures/tx-gas-transfer.raw --replay tests/fixtures/preview-raw.json > raw.txt
           test $? -eq 3 && grep -q "validUntilBlock 14832441 has passed" raw.txt
+          n3-trace preview --request @tests/fixtures/request-gas-transfer.json \
+            --replay tests/fixtures/preview-request.json > request.txt
+          test $? -eq 0 && grep -q "GasToken.transfer returns false" request.txt
 
   live:
     name: live tests (public mainnet and testnet RPC)

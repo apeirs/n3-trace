@@ -253,6 +253,12 @@ def preview(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40) -> 
     o(f"Preview on the state after block {m['height']:,}: {verdict}")
     if m.get("hash"):
         o(f"  transaction {m['hash']}  size {m['size']} B  valid until block {m['validuntilblock']:,}")
+    if m.get("request"):
+        r = m["request"]
+        line = f"  built from a dApp request: {plural(r['invocations'], 'invocation')}, encoded as neon-js does ({m['script']['bytes']} B script)"
+        if r["fees"]:
+            line += "; fees asked: " + ", ".join(f"{k} {g(int(v))}" for k, v in r["fees"].items())
+        o(line)
     f = m["fees"]
     line = f"  gas needed {g(f['gas_needed'])}"
     if f.get("sysfee") is not None:
