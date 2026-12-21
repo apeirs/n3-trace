@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 (2026-12-21)
+
+- `preview --request JSON`: preview the request a dApp sends to a wallet, a neon-dappkit / WalletConnect
+  `ContractInvocationMulti` (the WalletConnect envelope is unwrapped). The entry script is built as neon-js builds
+  it, and its quirks are named (Boolean `"false"` signs as true, Integer fractions dropped or rounded, `0x` ByteArray
+  read as base64). An empty Array argument is `PUSH0 PACK`, as neon-js emits it (`NEWARRAY0` only for an empty
+  argument list). `--signer` fills accounts the request leaves to the wallet. A `systemFeeOverride` below the gas
+  needed is an error. `scripts/request_roundtrip.py`: of the 300 transactions in mainnet blocks
+  15,720,701-15,734,096, 289 rebuild byte-identical from their request form, 2 differ (their signer pads integers
+  to 32 bytes; neon-js does not), 9 are not plain calls.
+- `preview`: a kept `transfer` result of `false` gets a warning: the transaction HALTs, moves nothing and still
+  pays its fees.
+
 ## 0.5.0 (2026-12-15)
 
 - `neofs-epoch [--epoch N] [--last K]`: what a NeoFS FS-chain epoch costs in GAS. Per epoch, every transaction
