@@ -239,10 +239,18 @@ def transaction(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40)
             if "notifications" in r:
                 _events(o, r["notifications"], "Replay events")
                 _moves(o, r["transfers"], r["deltas"])
-            o.head(f"Call tree ({plural(r['contract_calls'], 'contract call')}, depth {r['depth']})")
-            _tree(o, r["tree"], tree_lines)
-            _storage(o, r["storage"], storage_rows, r["state"] == "HALT")
+            _inside(o, r, r["state"] == "HALT", tree_lines, storage_rows)
     return o.text()
+
+
+def _inside(o: Out, r: dict[str, Any], halted: bool, tree_lines: int, storage_rows: int) -> None:
+    """The call tree and the storage writes, or why the node gave neither."""
+    if r.get("no_diagnostics"):
+        o.head(f"Call tree and storage writes: not available ({r['no_diagnostics']})")
+        return
+    o.head(f"Call tree ({plural(r['contract_calls'], 'contract call')}, depth {r['depth']})")
+    _tree(o, r["tree"], tree_lines)
+    _storage(o, r["storage"], storage_rows, halted)
 
 
 # -- preview -----------------------------------------------------------------------------------------------------------
@@ -292,9 +300,7 @@ def preview(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40) -> 
         o("  stack: " + cut(", ".join(s["text"] for s in res["stack"]), 150))
     _events(o, res["notifications"])
     _moves(o, m["transfers"], m["deltas"])
-    o.head(f"Call tree ({plural(m['contract_calls'], 'contract call')}, depth {m['depth']})")
-    _tree(o, m["tree"], tree_lines)
-    _storage(o, m["storage"], storage_rows, res["state"] == "HALT")
+    _inside(o, m, res["state"] == "HALT", tree_lines, storage_rows)
     return o.text()
 
 

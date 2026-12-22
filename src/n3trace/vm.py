@@ -250,10 +250,12 @@ SYSCALL_NAMES = [
     "System.Storage.AsReadOnly",
     "System.Storage.Get",
     "System.Storage.Find",
+    "System.Storage.FindWithStart",  # from Huyao
     "System.Storage.Put",
     "System.Storage.Delete",
     "System.Storage.Local.Get",
     "System.Storage.Local.Find",
+    "System.Storage.Local.FindWithStart",  # from Huyao
     "System.Storage.Local.Put",
     "System.Storage.Local.Delete",
 ]

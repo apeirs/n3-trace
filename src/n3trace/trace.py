@@ -187,6 +187,19 @@ def _signature(node: dict[str, Any]) -> str:
 
 # What a C# neo-cli node (no invokescripthistoric) gets instead of a JSON-RPC "Method not found" with a stack trace.
 NO_HISTORIC = "this node has no invokescripthistoric, which only NeoGo serves; use a NeoGo node, or --at latest"
+# neo-node after v3.11.3 serves invocation diagnostics only when its operator sets RpcServer's AllowDiagnostic.
+ACCESS_DENIED = -600
+NO_DIAGNOSTICS = "this node refuses invocation diagnostics (AllowDiagnostic is off); use a NeoGo node"
+
+
+def plain_invoke(rpc: Any, result: Any, script: str, signers: list[dict[str, Any]]) -> tuple[Any, bool]:
+    """(result, refused): when the node refused `invokescript` with diagnostics, the same call without them."""
+    if not isinstance(result, RpcError) or result.code != ACCESS_DENIED:
+        return result, False
+    try:
+        return rpc.call("invokescript", [script, signers]), True
+    except RpcError as exc:
+        return exc, False
 
 
 def call_tree(invoked: list[dict[str, Any]] | None, book: ContractBook, decoded: DecodedScript | None) -> list[dict[str, Any]]:
@@ -587,7 +600,9 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
     if policy:
         reqs.append(("invokefunctionhistoric", [height - 1, policy, "getFeePerByte", []]))
     res = rpc.batch(reqs)
-    replay_raw = res[0]
+    replay_raw, no_diagnostics = res[0], False
+    if start is None:
+        replay_raw, no_diagnostics = plain_invoke(rpc, replay_raw, tx["script"], signers_rpc)
     fee_per_byte = None
     if policy and not isinstance(res[1], RpcError) and res[1].get("state") == "HALT":
         try:
@@ -674,8 +689,10 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             "contract_calls": max(tree_count(tree) - len(tree), 0),
             "depth": max(tree_depth(tree) - 1, 0),
             "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], start, storage_before)
-            if with_storage else None,
+            if with_storage and not no_diagnostics else None,
         }
+        if no_diagnostics:
+            replay["no_diagnostics"] = NO_DIAGNOSTICS
         if earlier_applied:
             replay["earlier_in_block"] = earlier_applied
         if gas_limited:

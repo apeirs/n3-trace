@@ -49,6 +49,11 @@ class ListingTests(unittest.TestCase):
         self.assertIn("System.Contract.Call", listing)
         self.assertIn(GAS + " / NepwUjd9GhqgNkrfXaxj9mmsFhFzGoFuWM", listing)  # hash and address form of the GAS hash, so the reader can search it
 
+    def test_huyao_syscalls_are_named(self):
+        listing = format_listing(bytes.fromhex("4150b33294" "41a48b8008"))
+        self.assertIn("System.Storage.FindWithStart", listing)
+        self.assertIn("System.Storage.Local.FindWithStart", listing)
+
     def test_truncated_operand(self):
         with self.assertRaises(DisassemblyError):
             disassemble(bytes([BY_NAME["PUSHDATA1"], 5, 1, 2]))

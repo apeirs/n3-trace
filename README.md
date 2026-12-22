@@ -565,6 +565,10 @@ TokensTracker and StateService plugins), same transactions and accounts on both:
 | `transfers` | `getnep17transfers` (neo-cli: TokensTracker plugin), `getblock`, `getapplicationlog` | works | works; see the two index differences under `transfers` above |
 | `block`, `disasm` | `getblock`, `getapplicationlog`, `getcontractstate` | works | works |
 
+C# nodes after neo-node v3.11.3 serve diagnostics only when the operator sets RpcServer's `AllowDiagnostic`. Without it,
+`preview` and `tx --at latest` (since 0.6.1) leave out the call tree and storage writes and say so, and `neofs-epoch`
+does not work.
+
 Recorded neo-cli answers (`tests/fixtures/neocli-*.json`, `transfers-neocli.json` against `transfers-neogo.json`)
 keep these results under test.
 
