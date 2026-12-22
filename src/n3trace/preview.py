@@ -21,8 +21,8 @@ from .fault import explain
 from .rpc import RpcError
 from .script import decode_script
 from .trace import (
-    TraceError, balance_deltas, call_tree, calls_view, fault_hint, gas, notifications_view, scope_notes,
-    last_entered, transfers_view, tree_count, tree_depth,
+    NO_DIAGNOSTICS, TraceError, balance_deltas, call_tree, calls_view, fault_hint, gas, notifications_view, scope_notes,
+    last_entered, plain_invoke, transfers_view, tree_count, tree_depth,
 )
 from .tx import Transaction, TxFormatError, parse_scopes, rpc_signer, scope_names, signer_view
 from .values import item_value, render
@@ -348,7 +348,7 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
     if isinstance(res[0], RpcError):
         raise TraceError(f"node did not answer getblockcount: {res[0]}")
     height = int(res[0]) - 1
-    inv = res[1]
+    inv, no_diagnostics = plain_invoke(rpc, res[1], b64e(script), rsigners)
     if isinstance(inv, RpcError):
         raise TraceError(f"the node refused the test invocation: {inv}")
     netfee_needed = None
@@ -438,7 +438,8 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
         "tree": tree,
         "contract_calls": max(tree_count(tree) - len(tree), 0),
         "depth": max(tree_depth(tree) - 1, 0),
-        "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], None) if with_storage else None,
+        "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], None)
+        if with_storage and not no_diagnostics else None,
         "fees": {
             "gas_needed": gasconsumed,
             "sysfee": tx.sysfee if tx is not None else None,
@@ -454,6 +455,8 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
         model["fault_hint"] = fault_hint(inv.get("exception"), gasconsumed, tx.sysfee if tx is not None else None,
                                          decoded, model["fault_path"])
         model["fault"] = explain(inv.get("exception"), diag.get("invokedcontracts"), script, decoded, book)
+    if no_diagnostics:
+        model["no_diagnostics"] = NO_DIAGNOSTICS
     return model
 
 

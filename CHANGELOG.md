@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1 (2026-12-22)
+
+- C# nodes after neo-node v3.11.3 refuse invocation diagnostics unless the operator sets RpcServer's
+  `AllowDiagnostic` (neo-node#1172). `preview` stopped with "the node refused the test invocation" and
+  `tx --at latest` lost its replay. Both now repeat the call without diagnostics: verdict, events, token movements
+  and fees as before, and one line says that the call tree and storage writes are not available. In JSON the result
+  has `no_diagnostics`. Tested on recorded answers, not on a released node; NeoGo nodes are not affected.
+  `neofs-epoch` still needs diagnostics.
+- `disasm` and FAULT locations name `System.Storage.FindWithStart` and `System.Storage.Local.FindWithStart`, the two
+  syscalls the Huyao hardfork adds.
+
 ## 0.6.0 (2026-12-21)
 
 - `preview --request JSON`: preview the request a dApp sends to a wallet, a neon-dappkit / WalletConnect
