@@ -14,6 +14,7 @@ from typing import Any
 from .codec import format_amount
 from .rpc import RpcError
 
+PAGE = 1000  # NeoGo returns at most this many entries per answer; neo-cli this many per direction by default
 MAX_TXS = 60  # transactions diagnosed per side; the rest are listed without a verdict
 
 
@@ -26,20 +27,39 @@ def _key(e: dict[str, Any], direction: str) -> tuple[Any, ...]:
 
 
 def fetch(rpc: Any, account: str, since_ms: int, until_ms: int | None) -> dict[str, Any]:
-    params: list[Any] = [account, since_ms] + ([until_ms] if until_ms is not None else [])
+    # 0 means "the last 7 days" to C# neo-cli and "everything" to NeoGo; 1 means everything to both.
+    params: list[Any] = [account, max(since_ms, 1)] + ([until_ms] if until_ms is not None else [])
     try:
         res = rpc.call("getnep17transfers", params)
     except RpcError as exc:
         raise TransfersError(str(exc)) from exc
+    if not isinstance(res, dict) or not all(isinstance(res.get(d), list) for d in ("sent", "received")):
+        raise TransfersError("getnep17transfers: the node's answer has no sent or no received list")
     entries: dict[tuple[Any, ...], dict[str, Any]] = {}
     counts: Counter[tuple[Any, ...]] = Counter()
     for direction in ("sent", "received"):
-        for e in res.get(direction) or []:
+        for e in res[direction]:
             k = _key(e, direction)
             entries[k] = {**e, "direction": direction}
             counts[k] += 1
     return {"address": res.get("address"), "entries": entries, "counts": counts,
-            "sent": len(res.get("sent") or []), "received": len(res.get("received") or [])}
+            "sent": len(res["sent"]), "received": len(res["received"])}
+
+
+def _gaps(rpc: Any, f: dict[str, Any]) -> list[str]:
+    """Known reasons why this node's list can lack transfers, whatever the other node lists."""
+    out = []
+    try:
+        version = rpc.call("getversion", [])
+        if (version.get("application") or {}).get("saveinvocations"):
+            # The setting is fixed when the database is created, and 0.125.0 repairs new blocks only.
+            out.append("runs with SaveInvocations, so its index can lack transfers made by contract calls (nspcc-dev/neo-go#4558)")
+    except (RpcError, KeyError, AttributeError):  # KeyError: a recording made before 0.6.4
+        out.append("did not say how it runs (getversion), so its index may lack transfers")
+    if PAGE in (f["sent"], f["received"], f["sent"] + f["received"]):
+        out.append(f"returned {PAGE:,} entries, the usual limit of one answer: older transfers are probably cut off "
+                   "(use --since and --until)")
+    return out
 
 
 def _holds(log: Any, entry: dict[str, Any]) -> bool:
@@ -75,6 +95,8 @@ def _diagnose(holder: Any, lacker: Any, entry: dict[str, Any]) -> dict[str, Any]
         out["note"] = str(exc)
     if out["block_hash_agrees"] is False:
         out["verdict"] = "chains differ"
+    elif out["block_hash_agrees"] is None:
+        out["verdict"] = "block not compared"
     elif out["log_state"] is None:
         out["verdict"] = "no application log"
     elif not out["log_has_transfer"]:
@@ -109,6 +131,7 @@ def compare(a: Any, b: Any, account: str, since_ms: int = 0, until_ms: int | Non
         "a": {"sent": fa["sent"], "received": fa["received"]},
         "b": {"sent": fb["sent"], "received": fb["received"]},
         "missing_in_a": [], "missing_in_b": [], "repeats": dup, "undiagnosed": 0,
+        "incomplete": {"a": _gaps(a, fa), "b": _gaps(b, fb)},
     }
     # (result key, entries only the other node lists, where they come from, node that lacks them, node that has them)
     for field, keys, src, lacker, holder in (("missing_in_a", only_b, fb, a, b), ("missing_in_b", only_a, fa, b, a)):

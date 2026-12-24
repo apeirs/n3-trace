@@ -1,4 +1,5 @@
-"""`transfers`: two nodes' NEP-17 lists for one testnet account (neo-go#4558, recorded 2026-12-12)."""
+"""`transfers`: two nodes' NEP-17 lists for one testnet account (neo-go#4558, recorded 2026-12-12; their `getversion`
+answers 2026-12-24)."""
 
 import json
 import unittest
@@ -21,6 +22,8 @@ class Fake:
     def call(self, method, params=()):
         if method == "getnep17transfers":
             return self.t
+        if method == "getversion":
+            return {}
         src = self.blocks if method == "getblock" else self.logs
         if params[0] not in src:
             raise RpcError(f"{method}: not found")

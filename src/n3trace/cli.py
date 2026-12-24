@@ -273,7 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("transfers", help="compare one account's NEP-17 transfers on two nodes and say why they differ")
     p.add_argument("account", help="address or script hash")
     p.add_argument("--against", action="append", metavar="URL", help="reference node (repeat for failover); --rpc/--network is the node in doubt")
-    p.add_argument("--since", type=int, default=0, metavar="MS", help="from this Unix time in milliseconds (default 0 = all the node serves)")
+    p.add_argument("--since", type=int, default=0, metavar="MS", help="from this Unix time in milliseconds (default: all the node serves)")
     p.add_argument("--until", type=int, metavar="MS", help="to this Unix time in milliseconds")
     p.add_argument("--record-against", metavar="FILE", help=argparse.SUPPRESS)
     p.add_argument("--replay-against", metavar="FILE", help=argparse.SUPPRESS)

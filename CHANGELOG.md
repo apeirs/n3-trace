@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Answers with something missing are no longer read as complete:
+
+- `transfers`: two nodes that both run with SaveInvocations lack the same transfers (neo-go#4558), and the result was
+  `identical`. The tool now asks both for `getversion` and says so, and it says when a list holds exactly 1,000 entries,
+  the usual limit of one answer. The exit code stays `0` when the lists match.
+- `transfers` without `--since` asked C# neo-cli for the last 7 days only (that is what a start of 0 means there), so
+  older transfers were reported as an `index gap` of that node, or two such nodes as `identical`. It now asks for all.
+- `transfers`: when a block could not be read from both nodes, the verdict was still `index gap` ("the block hash is the
+  same"). It is now `block not compared`.
+- `faults`, `neofs-epoch`, `block`, `tx`: a block's transaction list is checked against its merkle root; a cut or absent list
+  stops the command. `faults` and `neofs-epoch` also stop on an application log without execution state or GAS, which counted as a
+  FAULT or as 0 GAS.
+- `tx`, `preview`: an answer without call tree or storage changes was shown as `0 contract calls` and `Storage writes (0)`.
+  It now says they are not available. A token whose symbol or decimals the node did not give was left out of the token
+  movements without a word; there is now a warning.
+
 ## 0.6.3 (2026-12-24)
 
 - `preview --request`: an `Integer` argument given as a bare JSON number beyond 2^53 was encoded exactly, while neon-js

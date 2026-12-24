@@ -13,7 +13,7 @@ from . import storage as storage_mod
 from .chain import ContractBook
 from .codec import b64d, b64e, format_amount, hash_to_le, le_to_address, le_to_hash
 from .fault import explain
-from .rpc import RpcError
+from .rpc import RpcError, block_txs
 from .script import CallResult, DecodedScript, Unknown, decode_script
 from .tx import signer_view
 from .vm import syscall_id
@@ -161,6 +161,19 @@ def transfers_view(notifs: list[dict[str, Any]], book: ContractBook) -> list[dic
     return out
 
 
+def unread_transfers(notifs: list[dict[str, Any]], book: ContractBook) -> list[str]:
+    """One warning per contract whose Transfer events `transfers_view` leaves out because the contract or its symbol
+    and decimals could not be read."""
+    out = []
+    for h in dict.fromkeys(n.get("contract") for n in notifs or [] if n.get("eventname") == "Transfer"):
+        c = book.get(h)
+        if book.token(h) is None and (c is None or c.is_token):
+            out.append(f"{c.name if c else 'unknown contract'} ({h}): the node did not give its "
+                       f"{'symbol and decimals' if c else 'contract state'}, so its Transfer events are missing from "
+                       "the token movements and balance changes")
+    return out
+
+
 def balance_deltas(transfers: list[dict[str, Any]], book: ContractBook | None = None) -> list[dict[str, Any]]:
     """Net change per (account, token). Mints come from null and burns go to null; those are left out."""
     acc: dict[tuple[str, str], dict[str, Any]] = {}
@@ -190,6 +203,13 @@ NO_HISTORIC = "this node has no invokescripthistoric, which only NeoGo serves; u
 # neo-node after v3.11.3 serves invocation diagnostics only when its operator sets RpcServer's AllowDiagnostic.
 ACCESS_DENIED = -600
 NO_DIAGNOSTICS = "this node refuses invocation diagnostics (AllowDiagnostic is off); use a NeoGo node"
+MISSING_DIAGNOSTICS = "the node's answer lacks them"
+
+
+def lacks_diagnostics(result: Any) -> bool:
+    """An answer to a call with diagnostics that has no call tree or no storage changes: absent, not empty."""
+    diag = result.get("diagnostics") or {}
+    return not diag.get("invokedcontracts") or "storagechanges" not in diag
 
 
 def plain_invoke(rpc: Any, result: Any, script: str, signers: list[dict[str, Any]]) -> tuple[Any, bool]:
@@ -582,7 +602,7 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         raise TraceError(f"transaction {txid} is still in the mempool; use `n3-trace preview` on its bytes")
     execu = None
     if not isinstance(log_res, RpcError):
-        for e in log_res.get("executions") or []:
+        for e in (log_res or {}).get("executions") or []:
             if e.get("trigger") == "Application":
                 execu = e
     book = ContractBook(rpc)
@@ -591,7 +611,7 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
 
     block = rpc.call("getblock", [tx["blockhash"], True])
     height = int(block["index"])
-    hashes = [t.get("hash") if isinstance(t, dict) else t for t in block.get("tx") or []]
+    hashes = [t.get("hash") if isinstance(t, dict) else t for t in block_txs(block)]
     position = hashes.index(txid) if txid in hashes else None
 
     script = b64d(tx["script"])
@@ -616,6 +636,7 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
     replay_raw, no_diagnostics = res[0], False
     if start is None:
         replay_raw, no_diagnostics = plain_invoke(rpc, replay_raw, tx["script"], signers_rpc)
+    missing_diagnostics = not isinstance(replay_raw, RpcError) and not no_diagnostics and lacks_diagnostics(replay_raw)
     fee_per_byte = None
     if policy and not isinstance(res[1], RpcError) and res[1].get("state") == "HALT":
         try:
@@ -711,10 +732,10 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             "contract_calls": max(tree_count(tree) - len(tree), 0),
             "depth": max(tree_depth(tree) - 1, 0),
             "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], start, storage_before)
-            if with_storage and not no_diagnostics else None,
+            if with_storage and not no_diagnostics and not missing_diagnostics else None,
         }
-        if no_diagnostics:
-            replay["no_diagnostics"] = NO_DIAGNOSTICS
+        if no_diagnostics or missing_diagnostics:
+            replay["no_diagnostics"] = NO_DIAGNOSTICS if no_diagnostics else MISSING_DIAGNOSTICS
         if earlier_applied:
             replay["earlier_in_block"] = earlier_applied
         if gas_limited:
@@ -744,6 +765,11 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
     # Rendered last, so hashes inside array arguments can be named by every contract the run touched.
     calls = calls_view(decoded, book)
     warnings: list[str] = []
+    if execu is None and not isinstance(log_res, RpcError):
+        warnings.append("the node's application log has no execution for this transaction: its on-chain result, events and "
+                        "token movements are not shown")
+    warnings += unread_transfers(onchain_notifs or (replay_raw.get("notifications") if at is not None and
+                                                    not isinstance(replay_raw, RpcError) else None) or [], book)
     notes = scope_notes(signers, calls, decoded.exact, book)
     if onchain is not None and onchain["state"] == "HALT" and fees.get("unused_sysfee", 0) > max(onchain["gasconsumed"], 10**6):
         warnings.append(
@@ -807,7 +833,7 @@ def block_summary(rpc: Any, ref: str) -> dict[str, Any]:
         block = rpc.call("getblock", [param, True])
     except RpcError as exc:
         raise TraceError(f"block {ref} not found ({exc})") from exc
-    hashes = [t.get("hash") if isinstance(t, dict) else t for t in block.get("tx") or []]
+    hashes = [t.get("hash") if isinstance(t, dict) else t for t in block_txs(block)]
     rows = []
     if hashes:
         res = rpc.batch([(m, [h, True] if m == "getrawtransaction" else [h]) for h in hashes for m in ("getrawtransaction", "getapplicationlog")])

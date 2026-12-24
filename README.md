@@ -432,6 +432,7 @@ $ n3-trace transfers NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu --network testnet \
 NEP-17 transfers of NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu
   node A (checked): 3 sent, 0 received
   node B (reference): 7 sent, 10 received
+  ! node A runs with SaveInvocations, so its index can lack transfers made by contract calls (nspcc-dev/neo-go#4558)
 
 Listed by B, missing on A (13)
   block 21,773,746  received 10 DEMO from Ng1b49pzjgvHydm3fW7g4x7K2PQDkNL88C
@@ -448,11 +449,13 @@ Verdicts
 Real run, testnet, 2026-12-12, 9.8 s, exit code 3: 13 of 14 distinct transfers missing on node A, all 13 with the same
 block hash on both nodes and the same application log, so the node is on the same chain and executed the transactions;
 only its transfer index is incomplete, which points at the index rather than at sync or state. The other verdicts are
-`chains differ` (block hash differs), `no application log`, `log lacks the transfer` and `block-level transfer`. The exit code is `0` when the lists
-match, `3` when they differ. NeoGo and C# neo-cli number `transfernotifyindex` differently (0 and 1 for the
+`chains differ` (block hash differs), `no application log`, `log lacks the transfer`, `block not compared` (one node did not serve the block) and `block-level transfer`. The exit code is `0` when the lists
+match, `3` when they differ. Matching lists are not proof that both are complete: two nodes can lack the same
+transfers. When a node's `getversion` shows SaveInvocations or an answer holds exactly 1,000 entries (the usual limit),
+the output says so in a `!` line, also when the lists match; a gap without such a sign cannot be seen. NeoGo and C# neo-cli number `transfernotifyindex` differently (0 and 1 for the
 same Transfer), so entries that differ only in that index are paired. NeoGo also lists fee burns, which happen in
 the block's `OnPersist` step; neo-cli 3.10's TokensTracker does not, and those get the verdict `block-level transfer`.
-`--since MS` and `--until MS` narrow the window; at most 60 transactions per side are
+`--since MS` and `--until MS` narrow the window (default: everything the node serves); at most 60 transactions per side are
 diagnosed. The command only reads: it compares two nodes' answers and does not say which of the two index
 bugs or settings caused the gap.
 
@@ -521,7 +524,7 @@ Exit code `0`, or `2` if an epoch is out of range or any block or log cannot be 
 | preview | `invokescript(script, signers, diagnostics=true)`, `calculatenetworkfee`, `getstorage` |
 | where a FAULT happened | the exception's `at instruction N (OP)`, matched against the scripts on the replay's call stack (the last branch of `invokedcontracts`); the deepest one with `OP` at `N` wins. The function is the ABI method or the compiler's private function (it starts at an `INITSLOT`) that holds `N`; a private one is named after the only ABI method that calls it, if there is one |
 | why | the faulting contract's manifest: declared events, `permissions`, `supportedstandards` |
-| `transfers` | `getnep17transfers` on both nodes; for each transfer only one lists, `getblock` on both and `getapplicationlog` on the node that lacks it |
+| `transfers` | `getversion` and `getnep17transfers` on both nodes; for each transfer only one lists, `getblock` on both and `getapplicationlog` on the node that lacks it |
 | `faults` | `getblock` (verbose) and `getapplicationlog` in batches of 40, at most `--jobs` requests at a time |
 | `neofs-epoch` | NNS `resolve` (`netmap.neofs`, `balance.neofs`), netmap `epoch` and `getEpochBlock`, then as `faults`; the split: `invokescript` with `GasLeft` before and after each call |
 
@@ -566,7 +569,7 @@ TokensTracker and StateService plugins), same transactions and accounts on both:
 | `tx TXID --at latest` | `invokescript` with diagnostics instead of the historic call | works | works since 0.4.1 (0.4.0 crashed: neo-cli returns `invokedcontracts` as one object, NeoGo as a list). neo-cli's exception text has no instruction offset (`ASSERT is executed with false result.`), so the FAULT is placed by the last contract entered only |
 | `preview` | `invokescript` with diagnostics, `calculatenetworkfee`, `getstorage` | works | works since 0.4.1 (0.4.0 crashed, same cause); same result as NeoGo on the tested GAS transfer |
 | `faults` | `getblock`, `getapplicationlog`; to locate a FAULT, `invokescripthistoric` | works | the 200-block scan ran (no FAULT in the range); locating a FAULT was not tested and needs the historic replay |
-| `transfers` | `getnep17transfers` (neo-cli: TokensTracker plugin), `getblock`, `getapplicationlog` | works | works; see the two index differences under `transfers` above |
+| `transfers` | `getversion`, `getnep17transfers` (neo-cli: TokensTracker plugin), `getblock`, `getapplicationlog` | works | works; see the two index differences under `transfers` above |
 | `block`, `disasm` | `getblock`, `getapplicationlog`, `getcontractstate` | works | works |
 
 C# nodes after neo-node v3.11.3 serve diagnostics only when the operator sets RpcServer's `AllowDiagnostic`. Without it,

@@ -1251,5 +1251,8 @@
 "txhash": "0x6c2ddd725be7f99ff032e8a098d97b6726b10e2106badfb130161cd1fcc65611"
 }
 ]
+},
+"[\"getversion\",[]]": {
+"useragent": "/Neo:3.11.6/"
 }
 }
