@@ -291,7 +291,8 @@ def preview(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40) -> 
             o(f"  {d['account']}  {d['delta_text']}")
     elif m["signers"]:
         o.head("What the signers' balances do")
-        o("  no token leaves or reaches a signer (fees aside)")
+        o("  not known, see the warning above" if m.get("transfers_incomplete") else
+          "  no token leaves or reaches a signer (fees aside)")
 
     _signers(o, m["signers"], m["scope_notes"])
     _calls(o, m["calls"], m["script"])

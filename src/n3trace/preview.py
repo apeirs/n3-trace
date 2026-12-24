@@ -383,6 +383,7 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
     warnings: list[str] = unread_transfers(notifs, book)
     if "notifications" not in inv:
         warnings.append("the node's answer has no list of events, so token movements and balance changes cannot be shown")
+    transfers_incomplete = bool(warnings)
     if state != "HALT":
         errors.append(f"the script FAULTs: {inv.get('exception')}")
     if tx is not None:
@@ -466,6 +467,8 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
         model["fault_hint"] = fault_hint(inv.get("exception"), gasconsumed, tx.sysfee if tx is not None else None,
                                          decoded, model["fault_path"])
         model["fault"] = explain(inv.get("exception"), diag.get("invokedcontracts"), script, decoded, book)
+    if transfers_incomplete:
+        model["transfers_incomplete"] = True
     if no_diagnostics or missing_diagnostics:
         model["no_diagnostics"] = NO_DIAGNOSTICS if no_diagnostics else MISSING_DIAGNOSTICS
     return model

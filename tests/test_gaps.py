@@ -9,6 +9,7 @@ import unittest
 
 from helpers import SWAP, fixture_path, run_cli
 
+from n3trace import render
 from n3trace.preview import preview
 from n3trace.rpc import ReplayRpc, RpcError, block_txs
 from n3trace.trace import trace_tx
@@ -170,7 +171,10 @@ class Preview(unittest.TestCase):
         self.assertEqual(self.preview(self.answer(diagnostics=1))["no_diagnostics"], "the node's answer lacks them")
 
     def test_no_events(self):
-        self.assertIn("no list of events", " ".join(self.preview(self.answer(notifications=1))["warnings"]))
+        out = render.preview(self.preview(self.answer(notifications=1)))
+        self.assertIn("no list of events", out)
+        self.assertNotIn("no token leaves", out)
+        self.assertIn("no token leaves", render.preview(self.preview(self.answer())))
 
 
 class Transfers(unittest.TestCase):
