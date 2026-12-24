@@ -146,15 +146,15 @@ Things to notice:
 
 ### `tx --at latest`: would it still work today?
 
-The same swap, replayed on the current state. Its deadline argument has passed, so it FAULTs, and the tool says
-where:
+The same swap, replayed on the current state (2026-12-24). Its deadline argument has passed, so it FAULTs, and the
+tool says where:
 
 ```
 $ n3-trace tx 0x4522…d6ea --at latest      # exit code 3
 …
-Replay on the latest state: FAULT, gas 0.00097292, DIFFERENT from the chain (state, gas, notifications)
+Replay on the latest state: FAULT, gas 0.00012522, DIFFERENT from the chain (state, gas, notifications)
   exception: at instruction 268 (ASSERT): ASSERT failed
-  last contract entered: FlamingoSwapRouter.swapTokenInForTokenOut
+  faulted in: FlamingoSwapRouter, function at 239 (0x41ee5907…26af) at instruction 268 (ASSERT)
   likely cause: a contract (or the entry script) ASSERTed on a false value: a check in the contract failed
 
 Replay events (1)
@@ -172,6 +172,11 @@ Storage writes (0), all discarded because the run FAULTed
 started failing.
 
 ### `preview`: before you sign
+
+The samples in this section and the next were run before the Huyao hardfork (mainnet block 15,990,000), which lowered
+prices, so the same commands now show less gas. On 2026-12-24, at block 15,993,913, the GAS transfers below needed
+0.00184429 GAS (the ASSERTed one 0.00184431), and the node asked a network fee of 0.00007371 GAS for the raw
+transaction.
 
 A call typed on the command line. Its arguments are checked against the ABI, and NEP-17 amounts are in whole
 tokens (`1` is 1 GAS; give raw units in hex, `0x…`):
