@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `tx` after the Huyao hardfork (testnet block 21,560,000, mainnet block 15,990,000): Huyao charges fractions of a
+  datoshi and nodes round totals up, so gas measured as a difference of two totals comes out up to 1 datoshi off.
+  Replays with the system fee as gas limit, or behind the earlier transactions of the block, were then reported as
+  `DIFFERENT from the chain (gas)` although nothing differed. From Huyao on, these two kinds of replay accept that
+  1 datoshi and the output says so (`gas_rounded` in JSON). The plain replay is still compared exactly.
+
 ## 0.6.1 (2026-12-22)
 
 - C# nodes after neo-node v3.11.3 refuse invocation diagnostics unless the operator sets RpcServer's
