@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 (2026-12-24)
 
 - `tx` after the Huyao hardfork (testnet block 21,560,000, mainnet block 15,990,000): Huyao charges fractions of a
   datoshi and nodes round totals up, so gas measured as a difference of two totals comes out up to 1 datoshi off.
