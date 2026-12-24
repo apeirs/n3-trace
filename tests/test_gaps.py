@@ -186,11 +186,25 @@ class Transfers(unittest.TestCase):
     def test_both_nodes_with_saveinvocations(self):
         """The real case: testnet1 and testnet2.neo.coz.io both list 3 of this account's 17 transfers."""
         code, out, _ = run_cli("transfers", ACCOUNT, "--replay", fixture_path(self.A), "--replay-against", fixture_path(self.A))
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 2)  # not a pass for a script that reads only the exit code
         self.assertIn("! node A runs with SaveInvocations", out)
         self.assertIn("! node B runs with SaveInvocations", out)
         self.assertIn("the two lists match, but both can lack the same transfers", out)
         self.assertNotIn("identical", out)
+
+    def test_exit_codes(self):
+        full = tape(self.B)
+        cut = copy.deepcopy(full)
+        cut["[\"getversion\",[]]"] = tape(self.A)["[\"getversion\",[]]"]
+        lacks = tape(self.A)
+        unflagged = tape(self.A)
+        unflagged["[\"getversion\",[]]"] = full["[\"getversion\",[]]"]
+
+        def run(a, b):
+            return run_cli("transfers", ACCOUNT, "--replay", saved(self, a), "--replay-against", saved(self, b))[0]
+        self.assertEqual(run(full, full), 0)
+        self.assertEqual([run(cut, full), run(full, cut), run(cut, cut)], [2, 2, 2])
+        self.assertEqual([run(unflagged, full), run(lacks, full), run(unflagged, cut), run(lacks, cut)], [3, 3, 3, 3])
 
     def test_complete_nodes_get_no_warning(self):
         m = compare(ReplayRpc(tape(self.B)), ReplayRpc(tape(self.B)), ACCOUNT)

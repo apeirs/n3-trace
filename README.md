@@ -432,7 +432,7 @@ $ n3-trace transfers NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu --network testnet \
 NEP-17 transfers of NUrtCMCLLRADEm4yyxqjFP2Sg6BxcHDkAu
   node A (checked): 3 sent, 0 received
   node B (reference): 7 sent, 10 received
-  ! node A runs with SaveInvocations, so its index can lack transfers made by contract calls (nspcc-dev/neo-go#4558)
+  ! node A runs with SaveInvocations: before NeoGo 0.125.0 such a node indexed no transfer made by a transaction, ordinary wallet transfers included, and an upgrade does not add them (nspcc-dev/neo-go#4558)
 
 Listed by B, missing on A (13)
   block 21,773,746  received 10 DEMO from Ng1b49pzjgvHydm3fW7g4x7K2PQDkNL88C
@@ -449,10 +449,23 @@ Verdicts
 Real run, testnet, 2026-12-12, 9.8 s, exit code 3: 13 of 14 distinct transfers missing on node A, all 13 with the same
 block hash on both nodes and the same application log, so the node is on the same chain and executed the transactions;
 only its transfer index is incomplete, which points at the index rather than at sync or state. The other verdicts are
-`chains differ` (block hash differs), `no application log`, `log lacks the transfer`, `block not compared` (one node did not serve the block) and `block-level transfer`. The exit code is `0` when the lists
-match, `3` when they differ. Matching lists are not proof that both are complete: two nodes can lack the same
-transfers. When a node's `getversion` shows SaveInvocations or an answer holds exactly 1,000 entries (the usual limit),
-the output says so in a `!` line, also when the lists match; a gap without such a sign cannot be seen. NeoGo and C# neo-cli number `transfernotifyindex` differently (0 and 1 for the
+`chains differ` (block hash differs), `no application log`, `log lacks the transfer`, `block not compared` (one node did not
+serve the block) and `block-level transfer`.
+
+The exit code is `0` when the lists match and neither node shows a sign of missing transfers, `3` when the lists differ,
+and `2` when they match but a node shows such a sign, or on an error. Two nodes can lack the same transfers, so a match
+alone proves little. The signs, each printed as a `!` line (`incomplete` in `--json`), are:
+
+- `getversion` shows SaveInvocations. Before NeoGo 0.125.0 such a node left every transfer made by a transaction out of its
+  index, ordinary wallet transfers included, and listed only block-level ones such as fee burns (the 3 entries of node A
+  above are fee burns). 0.125.0 indexes new blocks correctly but does not add the missing ones, and nothing in the RPC
+  says when a node was upgraded, so the line appears for any such node.
+- the node does not answer `getversion`;
+- an answer holds exactly 1,000 entries, the usual limit: older transfers are probably cut off.
+
+A gap without such a sign cannot be seen when both nodes have it.
+
+NeoGo and C# neo-cli number `transfernotifyindex` differently (0 and 1 for the
 same Transfer), so entries that differ only in that index are paired. NeoGo also lists fee burns, which happen in
 the block's `OnPersist` step; neo-cli 3.10's TokensTracker does not, and those get the verdict `block-level transfer`.
 `--since MS` and `--until MS` narrow the window (default: everything the node serves); at most 60 transactions per side are
@@ -552,7 +565,7 @@ technique without the tool.
 | `--blocks A-B`, `--last N`, `--jobs N` | `faults`: the block range, and how many requests run at once (default 3, at most one per endpoint) |
 | `--epoch N`, `--last K`, `--netmap HASH`, `--no-replay` | `neofs-epoch`: the epochs (default the last complete one), the netmap contract (default from NNS), skip the split. `--network fs-mainnet\|fs-testnet` picks the public NeoFS FS-chain nodes (the default for this command) |
 
-Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. `transfers` exits `0` when the two lists match and `3` when they differ. `faults` exits `0` when the
+Exit codes: `0` HALT, `3` FAULT or would be rejected, `2` bad input or RPC error. `transfers` exits `0` when the two lists match, `3` when they differ, and `2` when they match but a node shows a sign of missing transfers. `faults` exits `0` when the
 scan completed, whatever it found, and `2` if any block or log could not be read: it never prints a partial result. A CI step can run
 `n3-trace preview` on the transaction a deploy script is about to send and stop on 3.
 

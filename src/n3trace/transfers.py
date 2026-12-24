@@ -52,8 +52,10 @@ def _gaps(rpc: Any, f: dict[str, Any]) -> list[str]:
     try:
         version = rpc.call("getversion", [])
         if (version.get("application") or {}).get("saveinvocations"):
-            # The setting is fixed when the database is created, and 0.125.0 repairs new blocks only.
-            out.append("runs with SaveInvocations, so its index can lack transfers made by contract calls (nspcc-dev/neo-go#4558)")
+            # Before 0.125.0 such a node skipped the transfers of every transaction, a plain wallet transfer included, and kept
+            # only block-level ones (fee burns, rewards). 0.125.0 indexes new blocks correctly, but older ones stay as they are.
+            out.append("runs with SaveInvocations: before NeoGo 0.125.0 such a node indexed no transfer made by a transaction, "
+                       "ordinary wallet transfers included, and an upgrade does not add them (nspcc-dev/neo-go#4558)")
     except (RpcError, KeyError, AttributeError):  # KeyError: a recording made before 0.6.4
         out.append("did not say how it runs (getversion), so its index may lack transfers")
     if PAGE in (f["sent"], f["received"], f["sent"] + f["received"]):

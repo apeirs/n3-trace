@@ -21,7 +21,7 @@ from .trace import TraceError, block_summary, trace_tx
 from .tx import TxFormatError, decode_input, parse_transaction
 from .vm import DisassemblyError, format_listing
 
-EXIT_OK, EXIT_ERROR, EXIT_FAULT = 0, 2, 3  # transfers: 3 = the nodes differ
+EXIT_OK, EXIT_ERROR, EXIT_FAULT = 0, 2, 3  # transfers: 3 = the lists differ, 2 = also a match that proves nothing
 
 
 def _rpc(args: argparse.Namespace) -> Any:
@@ -156,7 +156,9 @@ def cmd_transfers(args: argparse.Namespace) -> int:
         if args.record_against and isinstance(b, RecordingRpc):
             b.save(args.record_against)
     _emit(m, args, render.transfers(m))
-    return EXIT_OK if m["identical"] else EXIT_FAULT
+    if not m["identical"]:
+        return EXIT_FAULT
+    return EXIT_ERROR if any(m["incomplete"].values()) else EXIT_OK  # no pass when both lists can lack the same transfers
 
 
 def cmd_neofs_epoch(args: argparse.Namespace) -> int:
@@ -270,7 +272,9 @@ def build_parser() -> argparse.ArgumentParser:
     _common(p, output=False)
     p.set_defaults(func=cmd_faults)
 
-    p = sub.add_parser("transfers", help="compare one account's NEP-17 transfers on two nodes and say why they differ")
+    p = sub.add_parser("transfers", help="compare one account's NEP-17 transfers on two nodes and say why they differ",
+                       epilog="exit codes: 0 the lists match and neither node shows a sign of missing transfers; 3 the lists "
+                              "differ; 2 the lists match but a node shows such a sign (a line starting with '!'), or an error")
     p.add_argument("account", help="address or script hash")
     p.add_argument("--against", action="append", metavar="URL", help="reference node (repeat for failover); --rpc/--network is the node in doubt")
     p.add_argument("--since", type=int, default=0, metavar="MS", help="from this Unix time in milliseconds (default: all the node serves)")
