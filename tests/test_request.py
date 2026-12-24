@@ -50,6 +50,18 @@ class Encoding(unittest.TestCase):
         self.assertIn("signs it as True", notes[0])
         self.assertIn("base64", notes[4])
 
+    def test_json_numbers_are_read_as_doubles(self):
+        # expected values from neon-dappkit 1.0.0 buildScriptHex
+        for v, want, noted in ((2**53 - 1, 2**53 - 1, 0), (2**53 + 1, 2**53, 1), (-(2**53) - 1, -(2**53), 1),
+                               (1234567890123456789, 1234567890123456800, 1), (1e18, 10**18, 1)):
+            notes = []
+            self.assertEqual(request_arg({"type": "Integer", "value": v}, notes, "a"), want)
+            self.assertEqual(len(notes), noted, v)
+        self.assertEqual(request_arg({"type": "Integer", "value": "1234567890123456789"}, [], "a"), 1234567890123456789)
+        for v in (10**21, -(10**21), 1e21, 10**400, float("nan")):  # String(1e21) is "1e+21", which neon-js cannot parse
+            with self.assertRaises(PreviewError):
+                request_arg({"type": "Integer", "value": v}, [], "a")
+
     def test_byte_array_hex_then_base64(self):
         self.assertEqual(request_arg({"type": "ByteArray", "value": "abcd"}, [], "a"), b"\xab\xcd")  # hex wins
         self.assertEqual(request_arg({"type": "ByteArray", "value": "aGk="}, [], "a"), b"hi")

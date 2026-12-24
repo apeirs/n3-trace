@@ -12,6 +12,7 @@ import base64
 import json
 import math
 import re
+from decimal import Decimal
 from typing import Any
 
 from . import storage as storage_mod
@@ -193,15 +194,20 @@ def request_arg(a: Any, notes: list[str], where: str) -> Any:
     if t == "Integer":
         if isinstance(v, bool) or not isinstance(v, (str, int, float)):
             raise PreviewError(f"{where}: Integer value must be a decimal string or a number, got {v!r}")
-        if isinstance(v, float):
-            n = math.floor(v + 0.5)  # Math.round, as neon-js does with numbers
-            if n != v:
+        if not isinstance(v, str):
+            try:
+                f = float(v)  # JSON.parse reads every number as a double
+            except OverflowError:
+                f = math.inf
+            if not abs(f) < 1e21:  # also catches NaN
+                raise PreviewError(f"{where}: Integer {v} as a JSON number is refused by neon-js; pass it as a string")
+            n = int(Decimal(repr(f))) if f.is_integer() else math.floor(f + 0.5)  # Math.round(v).toString()
+            if abs(f) >= 2**53:
+                notes.append(f"{where}: Integer {v} is a JSON number beyond 2^53, which JavaScript can't hold exactly; "
+                             f"neon-js signs {n}. Pass it as a string")
+            elif n != v:
                 notes.append(f"{where}: Integer {v} is rounded to {n} by neon-js")
-            if abs(v) > 2**53:
-                notes.append(f"{where}: Integer {v} is a JSON number beyond 2^53; the dApp's value may already be off")
             return n
-        if isinstance(v, int):
-            return v
         whole = v.split(".")[0]  # neon-js drops a fraction
         if not re.fullmatch(r"-?[0-9]+", whole):
             raise PreviewError(f"{where}: Integer {v!r} is not a decimal number (neon-js reads base 10)")
