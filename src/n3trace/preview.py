@@ -22,8 +22,8 @@ from .fault import explain
 from .rpc import RpcError
 from .script import decode_script
 from .trace import (
-    NO_DIAGNOSTICS, TraceError, balance_deltas, call_tree, calls_view, fault_hint, gas, notifications_view, scope_notes,
-    last_entered, plain_invoke, transfers_view, tree_count, tree_depth,
+    MISSING_DIAGNOSTICS, NO_DIAGNOSTICS, TraceError, balance_deltas, call_tree, calls_view, fault_hint, gas, notifications_view, scope_notes,
+    lacks_diagnostics, last_entered, plain_invoke, transfers_view, tree_count, tree_depth, unread_transfers,
 )
 from .tx import Transaction, TxFormatError, parse_scopes, rpc_signer, scope_names, signer_view
 from .values import item_value, render
@@ -357,6 +357,9 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
     inv, no_diagnostics = plain_invoke(rpc, res[1], b64e(script), rsigners)
     if isinstance(inv, RpcError):
         raise TraceError(f"the node refused the test invocation: {inv}")
+    if not isinstance(inv, dict) or inv.get("state") is None or inv.get("gasconsumed") is None:
+        raise TraceError("the node's answer to the test invocation has no state or no gasconsumed")
+    missing_diagnostics = not no_diagnostics and lacks_diagnostics(inv)
     netfee_needed = None
     netfee_error = None
     if len(res) > 2:
@@ -377,7 +380,10 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
     gasconsumed = int(inv.get("gasconsumed") or 0)
 
     errors: list[str] = []
-    warnings: list[str] = []
+    warnings: list[str] = unread_transfers(notifs, book)
+    if "notifications" not in inv:
+        warnings.append("the node's answer has no list of events, so token movements and balance changes cannot be shown")
+    transfers_incomplete = bool(warnings)
     if state != "HALT":
         errors.append(f"the script FAULTs: {inv.get('exception')}")
     if tx is not None:
@@ -445,7 +451,7 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
         "contract_calls": max(tree_count(tree) - len(tree), 0),
         "depth": max(tree_depth(tree) - 1, 0),
         "storage": storage_mod.collect(rpc, book, diag.get("storagechanges") or [], None)
-        if with_storage and not no_diagnostics else None,
+        if with_storage and not no_diagnostics and not missing_diagnostics else None,
         "fees": {
             "gas_needed": gasconsumed,
             "sysfee": tx.sysfee if tx is not None else None,
@@ -461,8 +467,10 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
         model["fault_hint"] = fault_hint(inv.get("exception"), gasconsumed, tx.sysfee if tx is not None else None,
                                          decoded, model["fault_path"])
         model["fault"] = explain(inv.get("exception"), diag.get("invokedcontracts"), script, decoded, book)
-    if no_diagnostics:
-        model["no_diagnostics"] = NO_DIAGNOSTICS
+    if transfers_incomplete:
+        model["transfers_incomplete"] = True
+    if no_diagnostics or missing_diagnostics:
+        model["no_diagnostics"] = NO_DIAGNOSTICS if no_diagnostics else MISSING_DIAGNOSTICS
     return model
 
 

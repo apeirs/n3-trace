@@ -291,7 +291,8 @@ def preview(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40) -> 
             o(f"  {d['account']}  {d['delta_text']}")
     elif m["signers"]:
         o.head("What the signers' balances do")
-        o("  no token leaves or reaches a signer (fees aside)")
+        o("  not known, see the warning above" if m.get("transfers_incomplete") else
+          "  no token leaves or reaches a signer (fees aside)")
 
     _signers(o, m["signers"], m["scope_notes"])
     _calls(o, m["calls"], m["script"])
@@ -341,8 +342,11 @@ def transfers(m: dict[str, Any]) -> str:
     o(f"NEP-17 transfers of {m['account']}" + (f" since {when(m['since'])}" if m["since"] else ""))
     o(f"  node A (checked): {m['a']['sent']} sent, {m['a']['received']} received")
     o(f"  node B (reference): {m['b']['sent']} sent, {m['b']['received']} received")
+    for n, side in (("a", "A"), ("b", "B")):
+        for why in m["incomplete"][n]:
+            o(f"  ! node {side} {why}")
     if m["identical"]:
-        o("  identical")
+        o("  the two lists match, but both can lack the same transfers" if any(m["incomplete"].values()) else "  identical")
         return o.text()
     for field, title in (("missing_in_a", "Listed by B, missing on A"), ("missing_in_b", "Listed by A, missing on B")):
         rows = m[field]
@@ -364,6 +368,7 @@ def transfers(m: dict[str, Any]) -> str:
         o(f"  {n:>4}  {v}: " + {
             "index gap": "the other node's application log holds the transfer and the block hash is the same: the chain "
                          "and the execution agree, only this node's transfer index lacks it",
+            "block not compared": "one of the nodes did not serve the block, so the cause is not known",
             "chains differ": "the block hash differs: the two nodes are on different chains at this height",
             "no application log": "this node has no application log for the transaction",
             "log lacks the transfer": "this node executed the transaction but its log has no such Transfer",

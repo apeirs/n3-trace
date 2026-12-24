@@ -7,6 +7,7 @@ mainnet.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -160,6 +161,36 @@ def _contract_state(st: Any) -> Any:
             "manifest": {k: m.get(k) for k in ("name", "supportedstandards", "abi", "permissions", "groups")}}
 
 
+def _merkle_root(hashes: Sequence[str]) -> str:
+    """The block header's `merkleroot` for these transaction hashes (all zero for an empty block)."""
+    row = [bytes.fromhex(h[2:])[::-1] for h in hashes] or [bytes(32)]
+    while len(row) > 1:
+        row.append(row[-1])  # an odd row pairs its last hash with itself; zip drops the copy otherwise
+        row = [hashlib.sha256(hashlib.sha256(a + b).digest()).digest() for a, b in zip(row[::2], row[1::2])]
+    return "0x" + row[0][::-1].hex()
+
+
+def block_txs(block: Any) -> list[Any]:
+    """A `getblock` answer's transactions. Raises RpcError when the list is absent or does not hash to the block's
+    merkle root, so a cut-off list is never read as a block with fewer transactions."""
+    if not isinstance(block, dict) or not isinstance(block.get("tx"), list):
+        raise RpcError("getblock: the node's answer has no transaction list")
+    root = block.get("merkleroot")  # absent only in recordings made before 0.6.4
+    if root is not None and _merkle_root([t["hash"] if isinstance(t, dict) else t for t in block["tx"]]) != root:
+        raise RpcError(f"getblock {block.get('index')}: the {len(block['tx'])} transaction(s) the node lists do not match "
+                       "the block's merkle root; the list is incomplete")
+    return block["tx"]
+
+
+def app_execution(log: Any, tx: str) -> dict[str, Any]:
+    """The Application execution of `tx` in its `getapplicationlog` answer. Raises RpcError when it, its state or
+    its GAS is absent: that is a gap in the answer, not a FAULT or 0 GAS."""
+    ex = next((e for e in (log or {}).get("executions") or [] if e.get("trigger") == "Application"), {})
+    if ex.get("vmstate") is None or ex.get("gasconsumed") is None:
+        raise RpcError(f"getapplicationlog {tx}: the node's answer has no complete Application execution")
+    return ex
+
+
 def _slim(method: str, result: Any) -> Any:
     """Drop the bulky fields this tool never reads, to keep test fixtures small."""
     if method == "getcontractstate":
@@ -167,10 +198,12 @@ def _slim(method: str, result: Any) -> Any:
     if method == "getnativecontracts" and isinstance(result, list):
         return [_contract_state(st) for st in result]
     if method == "getblock" and isinstance(result, dict):
-        out = {k: result[k] for k in ("hash", "index", "time", "primary") if k in result}
+        out = {k: result[k] for k in ("hash", "index", "time", "primary", "merkleroot") if k in result}
         keep = ("hash", "sysfee", "netfee", "script", "signers")  # what neofs-epoch reads; other commands need the hash only
         out["tx"] = [{k: t[k] for k in keep if k in t} if isinstance(t, dict) else t for t in result.get("tx") or []]
         return out
+    if method == "getversion" and isinstance(result, dict):
+        return {k: result[k] for k in ("useragent", "application") if k in result}
     if method == "getstateroot" and isinstance(result, dict):
         return {k: result[k] for k in ("index", "roothash") if k in result}
     if method == "getblockheader" and isinstance(result, dict):

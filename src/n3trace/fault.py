@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from .chain import Contract, ContractBook
 from .codec import b64d, le_to_hash
-from .rpc import RpcError
+from .rpc import RpcError, app_execution, block_txs
 from .script import DecodedScript, decode_script
 from .vm import SYSCALLS, DisassemblyError, Instr, disassemble
 
@@ -319,12 +319,19 @@ def scan(rpc: Any, lo: int, hi: int, jobs: int = 3, progress: Callable[[str], No
         return out
 
     blocks = run([("getblock", [i, True]) for i in range(lo, hi + 1)], "blocks")
-    txs = [(int(b["index"]), t.get("hash") if isinstance(t, dict) else t) for b in blocks for t in b.get("tx") or []]
+    try:
+        txs = [(int(b["index"]), t.get("hash") if isinstance(t, dict) else t) for b, ts in
+               zip(blocks, map(block_txs, blocks)) for t in ts]
+    except RpcError as exc:
+        raise ScanError(f"blocks: {exc}") from exc
     logs = run([("getapplicationlog", [h]) for _b, h in txs], "application logs")
     faulted = []
     for (bi, h), log in zip(txs, logs):
-        ex = _app(log)
-        if ex.get("vmstate") != "HALT":
+        try:
+            ex = app_execution(log, h)
+        except RpcError as exc:
+            raise ScanError(f"application logs: {exc}") from exc
+        if ex["vmstate"] != "HALT":
             faulted.append({"hash": h, "block": bi, "exception": ex.get("exception"),
                             "gasconsumed": int(ex.get("gasconsumed") or 0)})
 

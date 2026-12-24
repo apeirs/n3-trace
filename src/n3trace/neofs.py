@@ -20,7 +20,7 @@ from typing import Any, Callable
 
 from .chain import ContractBook
 from .codec import b64d, b64e, hash_to_le, to_hash
-from .rpc import RpcError
+from .rpc import RpcError, app_execution, block_txs
 from .script import decode_script
 from .vm import emit_contract_call, syscall_id
 
@@ -74,10 +74,6 @@ def _fetch(rpc: Any, reqs: list[tuple[str, list[Any]]], what: str, jobs: int,
     return out
 
 
-def _app(log: Any) -> dict[str, Any]:
-    return next((e for e in log.get("executions") or [] if e.get("trigger") == "Application"), {})
-
-
 def _group(rows: list[dict[str, Any]]) -> dict[str, Any]:
     gas = sorted(r["gasconsumed"] for r in rows)
     return {
@@ -98,10 +94,10 @@ def summarize(blocks: list[dict[str, Any]], logs: dict[str, Any], book: Contract
     """Transactions of one epoch's blocks, grouped by entry-script calls. `logs` maps tx hash to application log."""
     rows = []
     for b in blocks:
-        for t in b.get("tx") or []:
+        for t in block_txs(b):
             calls = decode_script(b64d(t["script"])).calls
             book.prefetch(c.contract for c in calls if c.contract)
-            ex = _app(logs[t["hash"]])
+            ex = app_execution(logs[t["hash"]], t["hash"])
             stack = ex.get("stack") or []
             rows.append({
                 "hash": t["hash"], "block": int(b["index"]),
@@ -163,7 +159,9 @@ def split(rpc: Any, book: ContractBook, netmap: str, balance: str | None, signer
                 return hit
         return None
 
-    node = find((whole.get("diagnostics") or {}).get("invokedcontracts") or []) or {}
+    node = find((whole.get("diagnostics") or {}).get("invokedcontracts") or [])
+    if node is None:
+        raise EpochError("the node's answer has no call tree for newEpoch, so its cost cannot be split")
     callees = [c for c in node.get("call") or [] if c.get("hash")]
     book.prefetch(c["hash"] for c in callees)
     measured = []
@@ -219,7 +217,7 @@ def epoch_report(rpc: Any, epoch: int | None = None, last: int = 1, netmap: str 
     ends = starts[1:] + ([int(count) - 1] if hi == current else [])
     ranges = [(s + 1, e) for s, e in zip(starts, ends)]
     blocks = _fetch(rpc, [("getblock", [i, True]) for a, b in ranges for i in range(a, b + 1)], "blocks", jobs, progress)
-    hashes = [t["hash"] for b in blocks for t in b.get("tx") or []]
+    hashes = [t["hash"] for b in blocks for t in block_txs(b)]
     logs = dict(zip(hashes, _fetch(rpc, [("getapplicationlog", [h]) for h in hashes], "application logs", jobs, progress)))
     out_eps, k, signers = [], 0, None
     for e, (a, b) in zip(eps, ranges):

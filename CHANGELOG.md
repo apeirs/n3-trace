@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.4 (2026-12-24)
+
+Node answers with something missing are no longer read as complete:
+
+- `transfers` (since 0.4.0): when both nodes lacked the same transfers, the result was `identical`, exit 0. NeoGo nodes with
+  SaveInvocations lack them for every block processed before NeoGo 0.125.0: every transfer made by a transaction, ordinary
+  wallet transfers included (neo-go#4558). An answer of exactly 1,000 entries is probably cut as well. The tool now
+  asks both nodes for `getversion`, prints a `!` line for each such sign, and **exits 2 when the lists match but there is
+  one**. Lists that differ still exit 3.
+- `transfers` without `--since` asked C# neo-cli for the last 7 days only (that is what a start of 0 means there), so
+  older transfers were reported as an `index gap` of that node, or two such nodes as `identical`. It now asks for all.
+- `transfers`: when a block could not be read from both nodes, the verdict was still `index gap` ("the block hash is the
+  same"). It is now `block not compared`.
+- `faults`, `neofs-epoch`, `block`, `tx`: a block's transaction list is checked against its merkle root; a cut or absent list
+  stops the command (exit 2). `faults` and `neofs-epoch` also stop on an application log without execution state or GAS,
+  which counted as a FAULT or as 0 GAS. `neofs-epoch` no longer splits a cost for which the node sent no call tree.
+- `tx`, `preview`: an answer without call tree or storage changes was shown as `0 contract calls` and `Storage writes (0)`.
+  It now says they are not available. A token whose symbol or decimals the node did not give was left out of the token
+  movements without a word; there is now a warning. `preview` stops when the answer has no GAS figure (it showed 0) and
+  no longer says "no token leaves or reaches a signer" when the node sent no list of events.
+
 ## 0.6.3 (2026-12-24)
 
 - `preview --request`: an `Integer` argument given as a bare JSON number beyond 2^53 was encoded exactly, while neon-js

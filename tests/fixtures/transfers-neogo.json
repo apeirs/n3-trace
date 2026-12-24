@@ -2569,5 +2569,8 @@
 }
 ],
 "state": "HALT"
+},
+"[\"getversion\",[]]": {
+"useragent": "/NEO-GO:0.125.0/"
 }
 }
