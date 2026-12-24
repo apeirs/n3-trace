@@ -7,6 +7,9 @@
   Replays with the system fee as gas limit, or behind the earlier transactions of the block, were then reported as
   `DIFFERENT from the chain (gas)` although nothing differed. From Huyao on, these two kinds of replay accept that
   1 datoshi and the output says so (`gas_rounded` in JSON). The plain replay is still compared exactly.
+- C# nodes on neo-cli 3.11.6 refuse JSON-RPC batches of more than 10 requests, so commands that send
+  larger batches stop with "batch refused" there. The batch is now sent again in the size the node names. NeoGo nodes are not
+  affected.
 
 ## 0.6.1 (2026-12-22)
 
