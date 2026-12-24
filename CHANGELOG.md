@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3 (2026-12-24)
+
+- `preview --request`: an `Integer` argument given as a bare JSON number beyond 2^53 was encoded exactly, while neon-js
+  reads it as a JavaScript double and signs a rounded amount (`9007199254740993` is signed as `9007199254740992`).
+  The preview now encodes what neon-js signs and says so. From 1e21 on neon-js refuses such a number, and so does the
+  preview. Integers passed as strings were and are exact.
+
 ## 0.6.2 (2026-12-24)
 
 - `tx` after the Huyao hardfork (testnet block 21,560,000, mainnet block 15,990,000): Huyao charges fractions of a
