@@ -1,9 +1,11 @@
 """trace_tx on recorded mainnet transactions: every fact here was checked against the chain when recorded."""
 
+import json
 import unittest
+from unittest import mock
 
 from helpers import (BRIDGE, DEX, GAS_TRANSFER, GASLEFT, GLOBAL, OVERPAID, PAIR, SAME_BLOCK, SENDER, SWAP, TWO_SIGNERS,
-                     TX_HASH, replay)
+                     TX_HASH, replay, run_cli)
 
 from n3trace.trace import TraceError, block_summary, gas, trace_tx
 
@@ -192,8 +194,6 @@ class SameBlock(unittest.TestCase):
         self.assertEqual(supply["delta"], 128520)
 
     def test_refused_when_the_prefix_differs_from_the_chain(self):
-        import json
-
         rpc = replay("tx-same-block.json")
         key = json.dumps(["getapplicationlog", [self.EARLIER]], sort_keys=True, separators=(",", ":"))
         log = json.loads(json.dumps(rpc.tape[key]))
@@ -203,6 +203,91 @@ class SameBlock(unittest.TestCase):
         self.assertFalse(m["replay"]["matches"])
         self.assertNotIn("earlier_in_block", m["replay"])
         self.assertTrue(any("1 earlier transaction(s) in block 15409164 ran first" in w for w in m["warnings"]))
+
+
+class OffPlain:
+    """Passes requests on, but makes the plain replay (first request to name the script) differ from the chain in gas.
+
+    It stands for a contract that takes another path in the plain replay, so that the gas-limited replay and the one
+    behind the earlier transactions run, on recorded answers.
+    """
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.lanes = 1
+
+    def call(self, method, params=()):
+        return self.inner.call(method, params)
+
+    def batch(self, requests, lane=0):
+        res = self.inner.batch(requests, lane)
+        methods = [m for m, _ in requests]
+        if methods == ["invokescripthistoric", "invokefunctionhistoric"]:
+            res = [dict(res[0], gasconsumed=str(int(res[0]["gasconsumed"]) + 1000)), res[1]]
+        return res
+
+
+class HuyaoRounding(unittest.TestCase):
+    """Testnet block 21,571,769, after Huyao (21,560,000): gas is charged in fractions of a datoshi and totals are
+    rounded up, so the gas of a script cut out of a longer replay comes out 1 datoshi below the chain's 137,799."""
+
+    TX = "0xeecbc88a26473a1e6976cf6bb9f0c6528b886ede55d98cb077a85773e2748d98"
+    GAS = 137799
+
+    def check(self, rpc=None):
+        m = trace_tx(rpc or OffPlain(replay("tx-huyao-testnet.json")), self.TX)
+        self.assertEqual(m["onchain"]["gasconsumed"], self.GAS)
+        return m["replay"], m
+
+    def test_plain_replay_is_exact(self):
+        r, _ = self.check(replay("tx-huyao-testnet.json"))
+        self.assertTrue(r["matches"])
+        self.assertEqual(r["gasconsumed"], self.GAS)
+        self.assertNotIn("gas_rounded", r)
+
+    def test_gas_limited_replay_matches(self):
+        r, m = self.check()
+        self.assertTrue(r["matches"], r["match"])
+        self.assertIn("gas_limit", r)
+        self.assertEqual(r["gasconsumed"], self.GAS - 1)
+        self.assertTrue(r["gas_rounded"])
+        self.assertNotIn("the replay differs", " ".join(m["warnings"]))
+
+    def test_after_earlier_transactions_matches(self):
+        with mock.patch("n3trace.trace._gas_limited_replay", return_value=None):
+            r, _ = self.check()
+        self.assertTrue(r["matches"], r["match"])
+        self.assertEqual(r["earlier_in_block"], 1)
+        self.assertEqual(r["gasconsumed"], self.GAS - 1)
+        self.assertTrue(r["gas_rounded"])
+
+    def test_one_datoshi_is_a_difference_before_huyao(self):
+        rpc = replay("tx-huyao-testnet.json")
+        key = next(k for k in rpc.tape if '"getversion"' in k)
+        rpc.tape[key] = json.loads(json.dumps(rpc.tape[key]))
+        for f in rpc.tape[key]["protocol"]["hardforks"]:
+            if f["name"] == "Huyao":
+                f["blockheight"] = 21571770
+        r, m = self.check(OffPlain(rpc))
+        self.assertFalse(r["matches"])
+        self.assertNotIn("gas_rounded", r)
+        self.assertTrue(any("the replay differs" in w for w in m["warnings"]))
+
+    def test_the_plain_replay_gets_no_allowance(self):
+        rpc = replay("tx-huyao-testnet.json")
+        key = next(k for k, v in rpc.tape.items() if "invokescripthistoric" in k and v.get("gasconsumed") == str(self.GAS))
+        rpc.tape[key] = dict(rpc.tape[key], gasconsumed=str(self.GAS - 1))
+        with mock.patch("n3trace.trace._gas_limited_replay", return_value=None), \
+                mock.patch("n3trace.trace._after_earlier", return_value=None):
+            r, _ = self.check(rpc)
+        self.assertFalse(r["matches"])
+
+    def test_text(self):
+        rpc = OffPlain(replay("tx-huyao-testnet.json"))
+        with mock.patch("n3trace.cli.ReplayRpc.load", return_value=rpc):
+            code, out, _ = run_cli("tx", self.TX, "--replay", "x")
+        self.assertEqual(code, 0)
+        self.assertIn("gas 0.00137798, same as on chain (gas within 1 datoshi", out)
 
 
 class Divergent(unittest.TestCase):

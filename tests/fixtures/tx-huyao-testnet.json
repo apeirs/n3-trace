@@ -1,0 +1,3142 @@
+{
+"[\"getapplicationlog\",[\"0xa8381d13bfcb125a02524fa765a12a7a930826e6e0ec48e6c0e7eceb2ceec9df\"]]": {
+"executions": [
+{
+"exception": null,
+"gasconsumed": "184429",
+"invocations": null,
+"notifications": [
+{
+"contract": "0xd2a4cff31913016155e38e474a2c06d08be276cf",
+"eventname": "Transfer",
+"state": {
+"type": "Array",
+"value": [
+{
+"type": "ByteString",
+"value": "cYN4QOIM9JcerbPipSLM1+y1NFw="
+},
+{
+"type": "ByteString",
+"value": "vZ5IZ3rn5G0ctjPoYSz1Pua6Ed8="
+},
+{
+"type": "Integer",
+"value": "100000000"
+}
+]
+}
+}
+],
+"stack": [
+{
+"type": "Boolean",
+"value": true
+}
+],
+"trigger": "Application",
+"vmstate": "HALT"
+}
+],
+"txid": "0xa8381d13bfcb125a02524fa765a12a7a930826e6e0ec48e6c0e7eceb2ceec9df"
+},
+"[\"getapplicationlog\",[\"0xeecbc88a26473a1e6976cf6bb9f0c6528b886ede55d98cb077a85773e2748d98\"]]": {
+"executions": [
+{
+"exception": null,
+"gasconsumed": "137799",
+"invocations": null,
+"notifications": [
+{
+"contract": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1",
+"eventname": "Transfer",
+"state": {
+"type": "Array",
+"value": [
+{
+"type": "ByteString",
+"value": "cYN4QOIM9JcerbPipSLM1+y1NFw="
+},
+{
+"type": "ByteString",
+"value": "vZ5IZ3rn5G0ctjPoYSz1Pua6Ed8="
+},
+{
+"type": "Integer",
+"value": "1000000"
+}
+]
+}
+}
+],
+"stack": [
+{
+"type": "Boolean",
+"value": true
+}
+],
+"trigger": "Application",
+"vmstate": "HALT"
+}
+],
+"txid": "0xeecbc88a26473a1e6976cf6bb9f0c6528b886ede55d98cb077a85773e2748d98"
+},
+"[\"getblock\",[\"0xbfe436ba3d434bde7334c99b18c40898b487d0509abbb943a152983e6ebf8d3a\",true]]": {
+"hash": "0xbfe436ba3d434bde7334c99b18c40898b487d0509abbb943a152983e6ebf8d3a",
+"index": 21571769,
+"primary": 2,
+"time": 1796357433536,
+"tx": [
+{
+"hash": "0xa8381d13bfcb125a02524fa765a12a7a930826e6e0ec48e6c0e7eceb2ceec9df",
+"netfee": "7291",
+"script": "CwIA4fUFDBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBTPduKL0AYsSkeO41VhARMZ88+k0kFifVtS",
+"signers": [
+{
+"account": "0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371",
+"scopes": "CalledByEntry"
+}
+],
+"sysfee": "184429"
+},
+{
+"hash": "0xeecbc88a26473a1e6976cf6bb9f0c6528b886ede55d98cb077a85773e2748d98",
+"netfee": "7291",
+"script": "CwJAQg8ADBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBSh7wrg03iUD2nhx+sY0UKMN/TVokFifVtS",
+"signers": [
+{
+"account": "0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371",
+"scopes": "CalledByEntry"
+}
+],
+"sysfee": "137799"
+}
+]
+},
+"[\"getcontractstate\",[\"0x15c9bd3e43fca19ecf6c14e437d68345e053969b\"]]": {
+"__error__": "getcontractstate: Unknown contract",
+"code": -102
+},
+"[\"getcontractstate\",[\"0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1\"]]": {
+"hash": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1",
+"id": 66,
+"manifest": {
+"abi": {
+"events": [
+{
+"name": "Transfer",
+"parameters": [
+{
+"name": "arg1",
+"type": "Hash160"
+},
+{
+"name": "arg2",
+"type": "Hash160"
+},
+{
+"name": "arg3",
+"type": "Integer"
+}
+]
+}
+],
+"methods": [
+{
+"name": "symbol",
+"offset": 0,
+"parameters": [],
+"returntype": "String",
+"safe": false
+},
+{
+"name": "decimals",
+"offset": 8,
+"parameters": [],
+"returntype": "Integer",
+"safe": false
+},
+{
+"name": "_deploy",
+"offset": 10,
+"parameters": [
+{
+"name": "data",
+"type": "Any"
+},
+{
+"name": "update",
+"type": "Boolean"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "getOwner",
+"offset": 57,
+"parameters": [],
+"returntype": "Hash160",
+"safe": false
+},
+{
+"name": "verify",
+"offset": 92,
+"parameters": [],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "balanceOf",
+"offset": 203,
+"parameters": [
+{
+"name": "address",
+"type": "Hash160"
+}
+],
+"returntype": "Integer",
+"safe": false
+},
+{
+"name": "totalSupply",
+"offset": 133,
+"parameters": [],
+"returntype": "Integer",
+"safe": false
+},
+{
+"name": "transfer",
+"offset": 289,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "to",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "mint",
+"offset": 603,
+"parameters": [
+{
+"name": "addr",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "transferOwnership",
+"offset": 755,
+"parameters": [
+{
+"name": "newOwner",
+"type": "Hash160"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "update",
+"offset": 870,
+"parameters": [
+{
+"name": "nefFile",
+"type": "ByteArray"
+},
+{
+"name": "manifest",
+"type": "String"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "destroy",
+"offset": 920,
+"parameters": [],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "_initialize",
+"offset": 964,
+"parameters": [],
+"returntype": "Void",
+"safe": false
+}
+]
+},
+"groups": [],
+"name": "NEP17Contract",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": [
+"NEP-17"
+]
+},
+"nef": {
+"script": "DAVmVVNEVEAWQFcAAnkmBCIPWFlawUVTi1BB5j8YhEDBRVOLUEHmPxiEQDQOQfgn7IxAQfgn7IxAWVrBRVOLUEGSXegxStgkCUrKABQoAzpAwUVTi1BBkl3oMUA0z0BXAAF4W1rBRVOLUEHmPxiEQMFFU4tQQeY/GIRAVwABNAd4njTdQFtawUVTi1BBkl3oMUrYJgRFENshQErYJgRFENshQFcAAnl4XMFFU4tQQeY/GIRAwUVTi1BB5j8YhEBXAAJ4NAh5nng020BXAAF4XMFFU4tQQZJd6DFK2CYERRDbIUDBRVOLUEGSXegxQFcAAXhcwUVTi1BBL1jF7UDBRVOLUEEvWMXtQFcBAng0vnBoeZcmB3g02CIIaHmfeDSFQFcABAwFRXJyb3IMHFRoZSBmcm9tIGFkZHJlc3MgaXMgaW52YWxpZC54ygAUlyQHENsgIgd5ygAUlzXrAAAADAVFcnJvcgwsVGhlIHBhcmFtZXRlciBhbW91bnQgbXVzdCBiZSBncmVhdGVyIHRoYW4gMC56ELc1rgAAAAwFRXJyb3IMEU5vIGF1dGhvcml6YXRpb24ueEH4J+yMNYkAAAAMBUVycm9yDBVJbnN1ZmZpY2llbnQgYmFsYW5jZS54Nev+//96uDReeHmXJgcR2yAiU3p4NRT///96eTXD/v//wkp4z0p5z0p6zwwIVHJhbnNmZXJBlQFvYXk3AAALmCYfe3p4E8AfDA5vbk5FUDE3UGF5bWVudHlBYn1bUkUR2yAiAkBXAAN4qiYEeTpAykA3AABAQWJ9W1JAVwACDAVFcnJvcgwTQWRkcmVzcyBpcyBpbnZhbGlkLnhK2ShQygAUs6s0wQwFRXJyb3IMEU5vIGF1dGhvcml6YXRpb24uNYv9//80oAwFRXJyb3IMDUFtb3VudCBlcnJvci55ELc0hXk1uP3//3l4NfX9///CSgvPSnjPSnnPDAhUcmFuc2ZlckGVAW9hQErZKFDKABSzq0BXAAEMBUVycm9yDCFUaGUgbmV3IG93bmVyIGFkZHJlc3MgaXMgaW52YWxpZC54StkoUMoAFLOrNRv///8MBUVycm9yDBFObyBhdXRob3JpemF0aW9uLjXi/P//Nff+//94WVrBRVOLUEHmPxiEEdsgIgJAVwACDAVFcnJvcgwRTm8gYXV0aG9yaXphdGlvbi41qPz//zW9/v//C3l4NwEAQDcBAEAMBUVycm9yDBFObyBhdXRob3JpemF0aW9uLjV5/P//NY7+//83AgBANwIAQFYHDBRmmdXxSKUGNq3wQcppLAdAe8sD+mAMAnNr2zBjDAIBAdswZQwCAQLbMGYMBW93bmVy2zBhXUGb9mfOEsBkXkGb9mfOEsBiQNswQBLAQEGb9mfOQA==",
+"tokens": [
+{
+"callflags": "All",
+"hash": "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd",
+"hasreturnvalue": true,
+"method": "getContract",
+"paramcount": 1
+},
+{
+"callflags": "All",
+"hash": "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd",
+"hasreturnvalue": false,
+"method": "update",
+"paramcount": 3
+},
+{
+"callflags": "All",
+"hash": "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd",
+"hasreturnvalue": false,
+"method": "destroy",
+"paramcount": 0
+}
+]
+}
+},
+"[\"getnativecontracts\",[]]": [
+{
+"hash": "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd",
+"id": -1,
+"manifest": {
+"abi": {
+"events": [
+{
+"name": "Deploy",
+"parameters": [
+{
+"name": "Hash",
+"type": "Hash160"
+}
+]
+},
+{
+"name": "Update",
+"parameters": [
+{
+"name": "Hash",
+"type": "Hash160"
+}
+]
+},
+{
+"name": "Destroy",
+"parameters": [
+{
+"name": "Hash",
+"type": "Hash160"
+}
+]
+}
+],
+"methods": [
+{
+"name": "deploy",
+"offset": 0,
+"parameters": [
+{
+"name": "nefFile",
+"type": "ByteArray"
+},
+{
+"name": "manifest",
+"type": "ByteArray"
+}
+],
+"returntype": "Array",
+"safe": false
+},
+{
+"name": "deploy",
+"offset": 7,
+"parameters": [
+{
+"name": "nefFile",
+"type": "ByteArray"
+},
+{
+"name": "manifest",
+"type": "ByteArray"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Array",
+"safe": false
+},
+{
+"name": "destroy",
+"offset": 14,
+"parameters": [],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "getContract",
+"offset": 21,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash160"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getContractById",
+"offset": 28,
+"parameters": [
+{
+"name": "id",
+"type": "Integer"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getContractHashes",
+"offset": 35,
+"parameters": [],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "getMinimumDeploymentFee",
+"offset": 42,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "hasMethod",
+"offset": 49,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash160"
+},
+{
+"name": "method",
+"type": "String"
+},
+{
+"name": "pcount",
+"type": "Integer"
+}
+],
+"returntype": "Boolean",
+"safe": true
+},
+{
+"name": "isContract",
+"offset": 56,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash160"
+}
+],
+"returntype": "Boolean",
+"safe": true
+},
+{
+"name": "setMinimumDeploymentFee",
+"offset": 63,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "update",
+"offset": 70,
+"parameters": [
+{
+"name": "nefFile",
+"type": "ByteArray"
+},
+{
+"name": "manifest",
+"type": "ByteArray"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "update",
+"offset": 77,
+"parameters": [
+{
+"name": "nefFile",
+"type": "ByteArray"
+},
+{
+"name": "manifest",
+"type": "ByteArray"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Void",
+"safe": false
+}
+]
+},
+"groups": [],
+"name": "ContractManagement",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": []
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dA",
+"tokens": []
+}
+},
+{
+"hash": "0xacce6fd80d44e1796aa0c2c625e9e4e0ce39efc0",
+"id": -2,
+"manifest": {
+"abi": {
+"events": [],
+"methods": [
+{
+"name": "atoi",
+"offset": 0,
+"parameters": [
+{
+"name": "value",
+"type": "String"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "atoi",
+"offset": 7,
+"parameters": [
+{
+"name": "value",
+"type": "String"
+},
+{
+"name": "base",
+"type": "Integer"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "base58CheckDecode",
+"offset": 14,
+"parameters": [
+{
+"name": "s",
+"type": "String"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "base58CheckEncode",
+"offset": 21,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "base58Decode",
+"offset": 28,
+"parameters": [
+{
+"name": "s",
+"type": "String"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "base58Encode",
+"offset": 35,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "base64Decode",
+"offset": 42,
+"parameters": [
+{
+"name": "s",
+"type": "String"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "base64Encode",
+"offset": 49,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "base64UrlDecode",
+"offset": 56,
+"parameters": [
+{
+"name": "s",
+"type": "String"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "base64UrlEncode",
+"offset": 63,
+"parameters": [
+{
+"name": "data",
+"type": "String"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "deserialize",
+"offset": 70,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "Any",
+"safe": true
+},
+{
+"name": "hexDecode",
+"offset": 77,
+"parameters": [
+{
+"name": "str",
+"type": "String"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "hexEncode",
+"offset": 84,
+"parameters": [
+{
+"name": "bytes",
+"type": "ByteArray"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "itoa",
+"offset": 91,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "itoa",
+"offset": 98,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+},
+{
+"name": "base",
+"type": "Integer"
+}
+],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "jsonDeserialize",
+"offset": 105,
+"parameters": [
+{
+"name": "json",
+"type": "ByteArray"
+}
+],
+"returntype": "Any",
+"safe": true
+},
+{
+"name": "jsonSerialize",
+"offset": 112,
+"parameters": [
+{
+"name": "item",
+"type": "Any"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "memoryCompare",
+"offset": 119,
+"parameters": [
+{
+"name": "str1",
+"type": "ByteArray"
+},
+{
+"name": "str2",
+"type": "ByteArray"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "memorySearch",
+"offset": 126,
+"parameters": [
+{
+"name": "mem",
+"type": "ByteArray"
+},
+{
+"name": "value",
+"type": "ByteArray"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "memorySearch",
+"offset": 133,
+"parameters": [
+{
+"name": "mem",
+"type": "ByteArray"
+},
+{
+"name": "value",
+"type": "ByteArray"
+},
+{
+"name": "start",
+"type": "Integer"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "memorySearch",
+"offset": 140,
+"parameters": [
+{
+"name": "mem",
+"type": "ByteArray"
+},
+{
+"name": "value",
+"type": "ByteArray"
+},
+{
+"name": "start",
+"type": "Integer"
+},
+{
+"name": "backward",
+"type": "Boolean"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "serialize",
+"offset": 147,
+"parameters": [
+{
+"name": "item",
+"type": "Any"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "strLen",
+"offset": 154,
+"parameters": [
+{
+"name": "str",
+"type": "String"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "stringSplit",
+"offset": 161,
+"parameters": [
+{
+"name": "str",
+"type": "String"
+},
+{
+"name": "separator",
+"type": "String"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "stringSplit",
+"offset": 168,
+"parameters": [
+{
+"name": "str",
+"type": "String"
+},
+{
+"name": "separator",
+"type": "String"
+},
+{
+"name": "removeEmptyEntries",
+"type": "Boolean"
+}
+],
+"returntype": "Array",
+"safe": true
+}
+]
+},
+"groups": [],
+"name": "StdLib",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": []
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQA==",
+"tokens": []
+}
+},
+{
+"hash": "0x726cb6e0cd8628a1350a611384688911ab75f51b",
+"id": -3,
+"manifest": {
+"abi": {
+"events": [],
+"methods": [
+{
+"name": "bls12381Add",
+"offset": 0,
+"parameters": [
+{
+"name": "x",
+"type": "InteropInterface"
+},
+{
+"name": "y",
+"type": "InteropInterface"
+}
+],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "bls12381Deserialize",
+"offset": 7,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "bls12381Equal",
+"offset": 14,
+"parameters": [
+{
+"name": "x",
+"type": "InteropInterface"
+},
+{
+"name": "y",
+"type": "InteropInterface"
+}
+],
+"returntype": "Boolean",
+"safe": true
+},
+{
+"name": "bls12381Mul",
+"offset": 21,
+"parameters": [
+{
+"name": "x",
+"type": "InteropInterface"
+},
+{
+"name": "mul",
+"type": "ByteArray"
+},
+{
+"name": "neg",
+"type": "Boolean"
+}
+],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "bls12381Pairing",
+"offset": 28,
+"parameters": [
+{
+"name": "g1",
+"type": "InteropInterface"
+},
+{
+"name": "g2",
+"type": "InteropInterface"
+}
+],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "bls12381Serialize",
+"offset": 35,
+"parameters": [
+{
+"name": "g",
+"type": "InteropInterface"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "keccak256",
+"offset": 42,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "murmur32",
+"offset": 49,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+},
+{
+"name": "seed",
+"type": "Integer"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "recoverSecp256K1",
+"offset": 56,
+"parameters": [
+{
+"name": "messageHash",
+"type": "ByteArray"
+},
+{
+"name": "signature",
+"type": "ByteArray"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "ripemd160",
+"offset": 63,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "sha256",
+"offset": 70,
+"parameters": [
+{
+"name": "data",
+"type": "ByteArray"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "verifyWithECDsa",
+"offset": 77,
+"parameters": [
+{
+"name": "message",
+"type": "ByteArray"
+},
+{
+"name": "pubkey",
+"type": "ByteArray"
+},
+{
+"name": "signature",
+"type": "ByteArray"
+},
+{
+"name": "curveHash",
+"type": "Integer"
+}
+],
+"returntype": "Boolean",
+"safe": true
+},
+{
+"name": "verifyWithEd25519",
+"offset": 84,
+"parameters": [
+{
+"name": "message",
+"type": "ByteArray"
+},
+{
+"name": "pubkey",
+"type": "ByteArray"
+},
+{
+"name": "signature",
+"type": "ByteArray"
+}
+],
+"returntype": "Boolean",
+"safe": true
+}
+]
+},
+"groups": [],
+"name": "CryptoLib",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": []
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQA==",
+"tokens": []
+}
+},
+{
+"hash": "0xda65b600f7124ce6c79950c1772a36403104f2be",
+"id": -4,
+"manifest": {
+"abi": {
+"events": [],
+"methods": [
+{
+"name": "currentHash",
+"offset": 0,
+"parameters": [],
+"returntype": "Hash256",
+"safe": true
+},
+{
+"name": "currentIndex",
+"offset": 7,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getBlock",
+"offset": 14,
+"parameters": [
+{
+"name": "indexOrHash",
+"type": "ByteArray"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getTransaction",
+"offset": 21,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash256"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getTransactionFromBlock",
+"offset": 28,
+"parameters": [
+{
+"name": "blockIndexOrHash",
+"type": "ByteArray"
+},
+{
+"name": "txIndex",
+"type": "Integer"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getTransactionHeight",
+"offset": 35,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash256"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getTransactionSigners",
+"offset": 42,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash256"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getTransactionVMState",
+"offset": 49,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash256"
+}
+],
+"returntype": "Integer",
+"safe": true
+}
+]
+},
+"groups": [],
+"name": "LedgerContract",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": []
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0A=",
+"tokens": []
+}
+},
+{
+"hash": "0xef4073a0f2b305a38ec4050e4d3d28bc40ea63f5",
+"id": -5,
+"manifest": {
+"abi": {
+"events": [
+{
+"name": "Transfer",
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "to",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+}
+]
+},
+{
+"name": "CandidateStateChanged",
+"parameters": [
+{
+"name": "pubkey",
+"type": "PublicKey"
+},
+{
+"name": "registered",
+"type": "Boolean"
+},
+{
+"name": "votes",
+"type": "Integer"
+}
+]
+},
+{
+"name": "Vote",
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+},
+{
+"name": "from",
+"type": "PublicKey"
+},
+{
+"name": "to",
+"type": "PublicKey"
+},
+{
+"name": "amount",
+"type": "Integer"
+}
+]
+},
+{
+"name": "CommitteeChanged",
+"parameters": [
+{
+"name": "old",
+"type": "Array"
+},
+{
+"name": "new",
+"type": "Array"
+}
+]
+}
+],
+"methods": [
+{
+"name": "balanceOf",
+"offset": 0,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "decimals",
+"offset": 7,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getAccountState",
+"offset": 14,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getAllCandidates",
+"offset": 21,
+"parameters": [],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "getCandidateVote",
+"offset": 28,
+"parameters": [
+{
+"name": "pubKey",
+"type": "PublicKey"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getCandidates",
+"offset": 35,
+"parameters": [],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getCommittee",
+"offset": 42,
+"parameters": [],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getCommitteeAddress",
+"offset": 49,
+"parameters": [],
+"returntype": "Hash160",
+"safe": true
+},
+{
+"name": "getGasPerBlock",
+"offset": 56,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getNextBlockValidators",
+"offset": 63,
+"parameters": [],
+"returntype": "Array",
+"safe": true
+},
+{
+"name": "getRegisterPrice",
+"offset": 70,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "onNEP17Payment",
+"offset": 77,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "registerCandidate",
+"offset": 84,
+"parameters": [
+{
+"name": "pubkey",
+"type": "PublicKey"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "setGasPerBlock",
+"offset": 91,
+"parameters": [
+{
+"name": "gasPerBlock",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setRegisterPrice",
+"offset": 98,
+"parameters": [
+{
+"name": "registerPrice",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "symbol",
+"offset": 105,
+"parameters": [],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "totalSupply",
+"offset": 112,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "transfer",
+"offset": 119,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "to",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "unclaimedGas",
+"offset": 126,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+},
+{
+"name": "end",
+"type": "Integer"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "unregisterCandidate",
+"offset": 133,
+"parameters": [
+{
+"name": "pubkey",
+"type": "PublicKey"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "vote",
+"offset": 140,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+},
+{
+"name": "voteTo",
+"type": "PublicKey"
+}
+],
+"returntype": "Boolean",
+"safe": false
+}
+]
+},
+"groups": [],
+"name": "NeoToken",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": [
+"NEP-17",
+"NEP-27"
+]
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dA",
+"tokens": []
+}
+},
+{
+"hash": "0xd2a4cff31913016155e38e474a2c06d08be276cf",
+"id": -6,
+"manifest": {
+"abi": {
+"events": [
+{
+"name": "Transfer",
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "to",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+}
+]
+}
+],
+"methods": [
+{
+"name": "balanceOf",
+"offset": 0,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "decimals",
+"offset": 7,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "symbol",
+"offset": 14,
+"parameters": [],
+"returntype": "String",
+"safe": true
+},
+{
+"name": "totalSupply",
+"offset": 21,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "transfer",
+"offset": 28,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "to",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Boolean",
+"safe": false
+}
+]
+},
+"groups": [],
+"name": "GasToken",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": [
+"NEP-17"
+]
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0A=",
+"tokens": []
+}
+},
+{
+"hash": "0xcc5e4edd9f5f8dba8bb65734541df7a1c081c67b",
+"id": -7,
+"manifest": {
+"abi": {
+"events": [
+{
+"name": "MillisecondsPerBlockChanged",
+"parameters": [
+{
+"name": "old",
+"type": "Integer"
+},
+{
+"name": "new",
+"type": "Integer"
+}
+]
+},
+{
+"name": "WhitelistFeeChanged",
+"parameters": [
+{
+"name": "contract",
+"type": "Hash160"
+},
+{
+"name": "method",
+"type": "String"
+},
+{
+"name": "argCount",
+"type": "Integer"
+},
+{
+"name": "fee",
+"type": "Any"
+}
+]
+},
+{
+"name": "RecoveredFund",
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+]
+},
+{
+"name": "HardforkActivationScheduled",
+"parameters": [
+{
+"name": "hardfork",
+"type": "String"
+},
+{
+"name": "activationHeight",
+"type": "Integer"
+}
+]
+}
+],
+"methods": [
+{
+"name": "activateHardfork",
+"offset": 0,
+"parameters": [
+{
+"name": "hardfork",
+"type": "String"
+},
+{
+"name": "activationDelay",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "blockAccount",
+"offset": 7,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "getAttributeFee",
+"offset": 14,
+"parameters": [
+{
+"name": "attributeType",
+"type": "Integer"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getBlockedAccounts",
+"offset": 21,
+"parameters": [],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "getExecFeeFactor",
+"offset": 28,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getExecPicoFeeFactor",
+"offset": 35,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getFeePerByte",
+"offset": 42,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getHardforkActivationHeight",
+"offset": 49,
+"parameters": [
+{
+"name": "hardfork",
+"type": "String"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getMaxTraceableBlocks",
+"offset": 56,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getMaxValidUntilBlockIncrement",
+"offset": 63,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getMillisecondsPerBlock",
+"offset": 70,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getStoragePrice",
+"offset": 77,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getTemporaryStorageMaxTTL",
+"offset": 84,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getWhitelistFeeContracts",
+"offset": 91,
+"parameters": [],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "isBlocked",
+"offset": 98,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Boolean",
+"safe": true
+},
+{
+"name": "recoverFund",
+"offset": 105,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+},
+{
+"name": "token",
+"type": "Hash160"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "removeWhitelistFeeContract",
+"offset": 112,
+"parameters": [
+{
+"name": "contractHash",
+"type": "Hash160"
+},
+{
+"name": "method",
+"type": "String"
+},
+{
+"name": "argCount",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setAttributeFee",
+"offset": 119,
+"parameters": [
+{
+"name": "attributeType",
+"type": "Integer"
+},
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setExecFeeFactor",
+"offset": 126,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setFeePerByte",
+"offset": 133,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setMaxTraceableBlocks",
+"offset": 140,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setMaxValidUntilBlockIncrement",
+"offset": 147,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setMillisecondsPerBlock",
+"offset": 154,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setStoragePrice",
+"offset": 161,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setTemporaryStorageMaxTTL",
+"offset": 168,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setWhitelistFeeContract",
+"offset": 175,
+"parameters": [
+{
+"name": "contractHash",
+"type": "Hash160"
+},
+{
+"name": "method",
+"type": "String"
+},
+{
+"name": "argCount",
+"type": "Integer"
+},
+{
+"name": "fixedFee",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "unblockAccount",
+"offset": 182,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Boolean",
+"safe": false
+}
+]
+},
+"groups": [],
+"name": "PolicyContract",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": []
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dA",
+"tokens": []
+}
+},
+{
+"hash": "0x49cf4e5378ffcd4dec034fd98a174c5491e395e2",
+"id": -8,
+"manifest": {
+"abi": {
+"events": [
+{
+"name": "Designation",
+"parameters": [
+{
+"name": "Role",
+"type": "Integer"
+},
+{
+"name": "BlockIndex",
+"type": "Integer"
+},
+{
+"name": "Old",
+"type": "Array"
+},
+{
+"name": "New",
+"type": "Array"
+}
+]
+}
+],
+"methods": [
+{
+"name": "designateAsRole",
+"offset": 0,
+"parameters": [
+{
+"name": "role",
+"type": "Integer"
+},
+{
+"name": "nodes",
+"type": "Array"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "getDesignatedByRole",
+"offset": 7,
+"parameters": [
+{
+"name": "role",
+"type": "Integer"
+},
+{
+"name": "index",
+"type": "Integer"
+}
+],
+"returntype": "Array",
+"safe": true
+}
+]
+},
+"groups": [],
+"name": "RoleManagement",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": []
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0A=",
+"tokens": []
+}
+},
+{
+"hash": "0xfe924b7cfe89ddd271abaf7210a80a7e11178758",
+"id": -9,
+"manifest": {
+"abi": {
+"events": [
+{
+"name": "OracleRequest",
+"parameters": [
+{
+"name": "Id",
+"type": "Integer"
+},
+{
+"name": "RequestContract",
+"type": "Hash160"
+},
+{
+"name": "Url",
+"type": "String"
+},
+{
+"name": "Filter",
+"type": "String"
+}
+]
+},
+{
+"name": "OracleResponse",
+"parameters": [
+{
+"name": "Id",
+"type": "Integer"
+},
+{
+"name": "OriginalTx",
+"type": "Hash256"
+}
+]
+}
+],
+"methods": [
+{
+"name": "finish",
+"offset": 0,
+"parameters": [],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "getPrice",
+"offset": 7,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "request",
+"offset": 14,
+"parameters": [
+{
+"name": "url",
+"type": "String"
+},
+{
+"name": "filter",
+"type": "String"
+},
+{
+"name": "callback",
+"type": "String"
+},
+{
+"name": "userData",
+"type": "Any"
+},
+{
+"name": "gasForResponse",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setPrice",
+"offset": 21,
+"parameters": [
+{
+"name": "price",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "verify",
+"offset": 28,
+"parameters": [],
+"returntype": "Boolean",
+"safe": true
+}
+]
+},
+"groups": [],
+"name": "OracleContract",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": [
+"NEP-30"
+]
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0A=",
+"tokens": []
+}
+},
+{
+"hash": "0xc1e14f19c3e60d0b9244d06dd7ba9b113135ec3b",
+"id": -10,
+"manifest": {
+"abi": {
+"events": [],
+"methods": [
+{
+"name": "balanceOf",
+"offset": 0,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "expirationOf",
+"offset": 7,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getMaxNotValidBeforeDelta",
+"offset": 14,
+"parameters": [],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "lockDepositUntil",
+"offset": 21,
+"parameters": [
+{
+"name": "account",
+"type": "Hash160"
+},
+{
+"name": "till",
+"type": "Integer"
+}
+],
+"returntype": "Boolean",
+"safe": false
+},
+{
+"name": "onNEP17Payment",
+"offset": 28,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "setMaxNotValidBeforeDelta",
+"offset": 35,
+"parameters": [
+{
+"name": "value",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "verify",
+"offset": 42,
+"parameters": [
+{
+"name": "signature",
+"type": "ByteArray"
+}
+],
+"returntype": "Boolean",
+"safe": true
+},
+{
+"name": "withdraw",
+"offset": 49,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "to",
+"type": "Hash160"
+}
+],
+"returntype": "Boolean",
+"safe": false
+}
+]
+},
+"groups": [],
+"name": "Notary",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": [
+"NEP-27",
+"NEP-30"
+]
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0A=",
+"tokens": []
+}
+},
+{
+"hash": "0x156326f25b1b5d839a4d326aeaa75383c9563ac1",
+"id": -11,
+"manifest": {
+"abi": {
+"events": [],
+"methods": [
+{
+"name": "onNEP11Payment",
+"offset": 0,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+},
+{
+"name": "tokenId",
+"type": "ByteArray"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Void",
+"safe": true
+},
+{
+"name": "onNEP17Payment",
+"offset": 7,
+"parameters": [
+{
+"name": "from",
+"type": "Hash160"
+},
+{
+"name": "amount",
+"type": "Integer"
+},
+{
+"name": "data",
+"type": "Any"
+}
+],
+"returntype": "Void",
+"safe": true
+},
+{
+"name": "verify",
+"offset": 14,
+"parameters": [],
+"returntype": "Boolean",
+"safe": true
+}
+]
+},
+"groups": [],
+"name": "Treasury",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": [
+"NEP-26",
+"NEP-27",
+"NEP-30"
+]
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dA",
+"tokens": []
+}
+},
+{
+"hash": "0x93463501fc72d6a55ba38ead9c8b1ae91b15c2bb",
+"id": -12,
+"manifest": {
+"abi": {
+"events": [],
+"methods": [
+{
+"name": "delete",
+"offset": 0,
+"parameters": [
+{
+"name": "key",
+"type": "ByteArray"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "find",
+"offset": 7,
+"parameters": [
+{
+"name": "prefix",
+"type": "ByteArray"
+},
+{
+"name": "options",
+"type": "Integer"
+}
+],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "find",
+"offset": 14,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash160"
+},
+{
+"name": "prefix",
+"type": "ByteArray"
+},
+{
+"name": "options",
+"type": "Integer"
+}
+],
+"returntype": "InteropInterface",
+"safe": true
+},
+{
+"name": "get",
+"offset": 21,
+"parameters": [
+{
+"name": "key",
+"type": "ByteArray"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "get",
+"offset": 28,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash160"
+},
+{
+"name": "key",
+"type": "ByteArray"
+}
+],
+"returntype": "ByteArray",
+"safe": true
+},
+{
+"name": "getExpiration",
+"offset": 35,
+"parameters": [
+{
+"name": "key",
+"type": "ByteArray"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "getExpiration",
+"offset": 42,
+"parameters": [
+{
+"name": "hash",
+"type": "Hash160"
+},
+{
+"name": "key",
+"type": "ByteArray"
+}
+],
+"returntype": "Integer",
+"safe": true
+},
+{
+"name": "put",
+"offset": 49,
+"parameters": [
+{
+"name": "key",
+"type": "ByteArray"
+},
+{
+"name": "value",
+"type": "ByteArray"
+},
+{
+"name": "validTill",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+},
+{
+"name": "renew",
+"offset": 56,
+"parameters": [
+{
+"name": "key",
+"type": "ByteArray"
+},
+{
+"name": "validTill",
+"type": "Integer"
+}
+],
+"returntype": "Void",
+"safe": false
+}
+]
+},
+"groups": [],
+"name": "TemporaryStorage",
+"permissions": [
+{
+"contract": "*",
+"methods": "*"
+}
+],
+"supportedstandards": []
+},
+"nef": {
+"script": "EEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dAEEEa93tnQBBBGvd7Z0AQQRr3e2dA",
+"tokens": []
+}
+}
+],
+"[\"getrawtransaction\",[\"0xa8381d13bfcb125a02524fa765a12a7a930826e6e0ec48e6c0e7eceb2ceec9df\",true]]": {
+"attributes": [],
+"blockhash": "0xbfe436ba3d434bde7334c99b18c40898b487d0509abbb943a152983e6ebf8d3a",
+"blocktime": 1796357433536,
+"confirmations": 546867,
+"hash": "0xa8381d13bfcb125a02524fa765a12a7a930826e6e0ec48e6c0e7eceb2ceec9df",
+"netfee": "7291",
+"nonce": 1061102116,
+"script": "CwIA4fUFDBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBTPduKL0AYsSkeO41VhARMZ88+k0kFifVtS",
+"sender": "NWGB37Ms7PCXhajNnuXqaf3sq3DJgvZEd1",
+"signers": [
+{
+"account": "0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371",
+"scopes": "CalledByEntry"
+}
+],
+"size": 248,
+"sysfee": "184429",
+"validuntilblock": 21577428,
+"version": 0,
+"vmstate": "HALT",
+"witnesses": [
+{
+"invocation": "DEABo8QTZW7qUiulRpndX//FqvXhjy6aYmutYjlxN7ydGUOx2GWK0/J08UENqm024T2StTumlbu4g7LP72d61Ln1",
+"verification": "DCEDeW9+ovq1+JDrx5Fzk8fg0d2nh7B7udaUPPoTzbtFuKhBVuezJw=="
+}
+]
+},
+"[\"getrawtransaction\",[\"0xeecbc88a26473a1e6976cf6bb9f0c6528b886ede55d98cb077a85773e2748d98\",true]]": {
+"attributes": [],
+"blockhash": "0xbfe436ba3d434bde7334c99b18c40898b487d0509abbb943a152983e6ebf8d3a",
+"blocktime": 1796357433536,
+"confirmations": 546867,
+"hash": "0xeecbc88a26473a1e6976cf6bb9f0c6528b886ede55d98cb077a85773e2748d98",
+"netfee": "7291",
+"nonce": 1061101615,
+"script": "CwJAQg8ADBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBSh7wrg03iUD2nhx+sY0UKMN/TVokFifVtS",
+"sender": "NWGB37Ms7PCXhajNnuXqaf3sq3DJgvZEd1",
+"signers": [
+{
+"account": "0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371",
+"scopes": "CalledByEntry"
+}
+],
+"size": 248,
+"sysfee": "137799",
+"validuntilblock": 21577428,
+"version": 0,
+"vmstate": "HALT",
+"witnesses": [
+{
+"invocation": "DEDsq2x9Ydoyr5psJYbimvMaOT1y4zQTmWLDYScwaGbhV9S8Q6N4KfBeGD6ujeO8q/wHE76RLIS2gXkAboa/ORvo",
+"verification": "DCEDeW9+ovq1+JDrx5Fzk8fg0d2nh7B7udaUPPoTzbtFuKhBVuezJw=="
+}
+]
+},
+"[\"getstate\",[\"0xc9b43380cb918bb82f963accb9e508534548e12d96484574167ae1f4fcce952e\",\"0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1\",\"AQFxg3hA4gz0lx6ts+KlIszX7LU0XA==\"]]": "QFcctAY=",
+"[\"getstate\",[\"0xc9b43380cb918bb82f963accb9e508534548e12d96484574167ae1f4fcce952e\",\"0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1\",\"AQG9nkhneufkbRy2M+hhLPU+5roR3w==\"]]": "wLYG",
+"[\"getstateroot\",[21571768]]": {
+"index": 21571768,
+"roothash": "0xc9b43380cb918bb82f963accb9e508534548e12d96484574167ae1f4fcce952e"
+},
+"[\"getversion\",[]]": {
+"nonce": 4085901089,
+"protocol": {
+"addressversion": 53,
+"hardforks": [
+{
+"blockheight": 210000,
+"name": "Aspidochelone"
+},
+{
+"blockheight": 2680000,
+"name": "Basilisk"
+},
+{
+"blockheight": 3967000,
+"name": "Cockatrice"
+},
+{
+"blockheight": 4144000,
+"name": "Domovoi"
+},
+{
+"blockheight": 5870000,
+"name": "Echidna"
+},
+{
+"blockheight": 12960000,
+"name": "Faun"
+},
+{
+"blockheight": 17960000,
+"name": "Gorgon"
+},
+{
+"blockheight": 21560000,
+"name": "Huyao"
+}
+],
+"initialgasdistribution": 5200000000000000,
+"maxtraceableblocks": 2102400,
+"maxtransactionsperblock": 5000,
+"maxvaliduntilblockincrement": 5760,
+"memorypoolmaxtransactions": 50000,
+"msperblock": 3000,
+"network": 894710606,
+"seedlist": [
+"seed1t5.neo.org:20333",
+"seed2t5.neo.org:20333",
+"seed3t5.neo.org:20333",
+"seed4t5.neo.org:20333",
+"seed5t5.neo.org:20333"
+],
+"standbycommittee": [
+"023e9b32ea89b94d066e649b124fd50e396ee91369e8e2a6ae1b11c170d022256d",
+"03009b7540e10f2562e5fd8fac9eaec25166a58b26e412348ff5a86927bfac22a2",
+"02ba2c70f5996f357a43198705859fae2cfea13e1172962800772b3d588a9d4abd",
+"03408dcd416396f64783ac587ea1e1593c57d9fea880c8a6a1920e92a259477806",
+"02a7834be9b32e2981d157cb5bbd3acb42cfd11ea5c3b10224d7a44e98c5910f1b",
+"0214baf0ceea3a66f17e7e1e839ea25fd8bed6cd82e6bb6e68250189065f44ff01",
+"030205e9cefaea5a1dfc580af20c8d5aa2468bb0148f1a5e4605fc622c80e604ba",
+"025831cee3708e87d78211bec0d1bfee9f4c85ae784762f042e7f31c0d40c329b8",
+"02cf9dc6e85d581480d91e88e8cbeaa0c153a046e89ded08b4cefd851e1d7325b5",
+"03840415b0a0fcf066bcc3dc92d8349ebd33a6ab1402ef649bae00e5d9f5840828",
+"026328aae34f149853430f526ecaa9cf9c8d78a4ea82d08bdf63dd03c4d0693be6",
+"02c69a8d084ee7319cfecf5161ff257aa2d1f53e79bf6c6f164cff5d94675c38b3",
+"0207da870cedb777fceff948641021714ec815110ca111ccc7a54c168e065bda70",
+"035056669864feea401d8c31e447fb82dd29f342a9476cfd449584ce2a6165e4d7",
+"0370c75c54445565df62cfe2e76fbec4ba00d1298867972213530cae6d418da636",
+"03957af9e77282ae3263544b7b2458903624adc3f5dee303957cb6570524a5f254",
+"03d84d22b8753cf225d263a3a782a4e16ca72ef323cfde04977c74f14873ab1e4c",
+"02147c1b1d5728e1954958daff2f88ee2fa50a06890a8a9db3fa9e972b66ae559f",
+"03c609bea5a4825908027e4ab217e7efc06e311f19ecad9d417089f14927a173d5",
+"0231edee3978d46c335e851c76059166eb8878516f459e085c0dd092f0f1d51c21",
+"03184b018d6b2bc093e535519732b3fd3f7551c8cffaf4621dd5a0b89482ca66c9"
+],
+"validatorscount": 7
+},
+"rpc": {
+"maxiteratorresultitems": 100,
+"sessionenabled": false
+},
+"tcpport": 20333,
+"useragent": "/NEO-GO:0.125.0/"
+},
+"[\"invokefunction\",[\"0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1\",\"decimals\",[]]]": {
+"exception": null,
+"gasconsumed": "9090",
+"notifications": [],
+"script": "wh8MCGRlY2ltYWxzDBSh7wrg03iUD2nhx+sY0UKMN/TVokFifVtS",
+"stack": [
+{
+"type": "Integer",
+"value": "6"
+}
+],
+"state": "HALT"
+},
+"[\"invokefunction\",[\"0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1\",\"symbol\",[]]]": {
+"exception": null,
+"gasconsumed": "9089",
+"notifications": [],
+"script": "wh8MBnN5bWJvbAwUoe8K4NN4lA9p4cfrGNFCjDf01aJBYn1bUg==",
+"stack": [
+{
+"type": "ByteString",
+"value": "ZlVTRFQ="
+}
+],
+"state": "HALT"
+},
+"[\"invokefunctionhistoric\",[21571768,\"0xcc5e4edd9f5f8dba8bb65734541df7a1c081c67b\",\"getFeePerByte\",[]]]": {
+"exception": null,
+"gasconsumed": "36114",
+"notifications": [],
+"script": "wh8MDWdldEZlZVBlckJ5dGUMFHvGgcCh9x1UNFe2i7qNX5/dTl7MQWJ9W1I=",
+"stack": [
+{
+"type": "Integer",
+"value": "20"
+}
+],
+"state": "HALT"
+},
+"[\"invokescripthistoric\",[21571768,\"CwIA4fUFDBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBTPduKL0AYsSkeO41VhARMZ88+k0kFifVtSSQ==\",[{\"account\":\"0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371\",\"scopes\":\"CalledByEntry\"}],true]]": {
+"diagnostics": {
+"invokedcontracts": [
+{
+"call": [
+{
+"hash": "0xd2a4cff31913016155e38e474a2c06d08be276cf"
+}
+],
+"hash": "0xb8ee196afa43c4e054fd5d42879790c4bfa263aa"
+}
+],
+"storagechanges": [
+{
+"key": "+v///xS9nkhneufkbRy2M+hhLPU+5roR3w==",
+"state": "Changed",
+"value": "QQEhBIDR8Ag="
+},
+{
+"key": "+v///xRxg3hA4gz0lx6ts+KlIszX7LU0XA==",
+"state": "Changed",
+"value": "QQEhBWToqU9M"
+}
+]
+},
+"exception": null,
+"gasconsumed": "184431",
+"notifications": [
+{
+"contract": "0xd2a4cff31913016155e38e474a2c06d08be276cf",
+"eventname": "Transfer",
+"state": {
+"type": "Array",
+"value": [
+{
+"type": "ByteString",
+"value": "cYN4QOIM9JcerbPipSLM1+y1NFw="
+},
+{
+"type": "ByteString",
+"value": "vZ5IZ3rn5G0ctjPoYSz1Pua6Ed8="
+},
+{
+"type": "Integer",
+"value": "100000000"
+}
+]
+}
+}
+],
+"script": "CwIA4fUFDBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBTPduKL0AYsSkeO41VhARMZ88+k0kFifVtSSQ==",
+"stack": [],
+"state": "HALT"
+},
+"[\"invokescripthistoric\",[21571768,\"CwIA4fUFDBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBTPduKL0AYsSkeO41VhARMZ88+k0kFifVtSSQsCQEIPAAwUvZ5IZ3rn5G0ctjPoYSz1Pua6Ed8MFHGDeEDiDPSXHq2z4qUizNfstTRcFMAfDAh0cmFuc2ZlcgwUoe8K4NN4lA9p4cfrGNFCjDf01aJBYn1bUg==\",[{\"account\":\"0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371\",\"scopes\":\"CalledByEntry\"}],true]]": {
+"diagnostics": {
+"invokedcontracts": [
+{
+"call": [
+{
+"hash": "0xd2a4cff31913016155e38e474a2c06d08be276cf"
+},
+{
+"call": [
+{
+"hash": "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd"
+}
+],
+"hash": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1"
+}
+],
+"hash": "0xf2235c643a1f9ed9a26af2ab76fe6c642e995094"
+}
+],
+"storagechanges": [
+{
+"key": "+v///xRxg3hA4gz0lx6ts+KlIszX7LU0XA==",
+"state": "Changed",
+"value": "QQEhBWToqU9M"
+},
+{
+"key": "+v///xS9nkhneufkbRy2M+hhLPU+5roR3w==",
+"state": "Changed",
+"value": "QQEhBIDR8Ag="
+},
+{
+"key": "QgAAAAEBcYN4QOIM9JcerbPipSLM1+y1NFw=",
+"state": "Changed",
+"value": "ABUNtAY="
+},
+{
+"key": "QgAAAAEBvZ5IZ3rn5G0ctjPoYSz1Pua6Ed8=",
+"state": "Changed",
+"value": "APkV"
+}
+]
+},
+"exception": null,
+"gasconsumed": "322229",
+"notifications": [
+{
+"contract": "0xd2a4cff31913016155e38e474a2c06d08be276cf",
+"eventname": "Transfer",
+"state": {
+"type": "Array",
+"value": [
+{
+"type": "ByteString",
+"value": "cYN4QOIM9JcerbPipSLM1+y1NFw="
+},
+{
+"type": "ByteString",
+"value": "vZ5IZ3rn5G0ctjPoYSz1Pua6Ed8="
+},
+{
+"type": "Integer",
+"value": "100000000"
+}
+]
+}
+},
+{
+"contract": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1",
+"eventname": "Transfer",
+"state": {
+"type": "Array",
+"value": [
+{
+"type": "ByteString",
+"value": "cYN4QOIM9JcerbPipSLM1+y1NFw="
+},
+{
+"type": "ByteString",
+"value": "vZ5IZ3rn5G0ctjPoYSz1Pua6Ed8="
+},
+{
+"type": "Integer",
+"value": "1000000"
+}
+]
+}
+}
+],
+"script": "CwIA4fUFDBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBTPduKL0AYsSkeO41VhARMZ88+k0kFifVtSSQsCQEIPAAwUvZ5IZ3rn5G0ctjPoYSz1Pua6Ed8MFHGDeEDiDPSXHq2z4qUizNfstTRcFMAfDAh0cmFuc2ZlcgwUoe8K4NN4lA9p4cfrGNFCjDf01aJBYn1bUg==",
+"stack": [
+{
+"type": "Boolean",
+"value": true
+}
+],
+"state": "HALT"
+},
+"[\"invokescripthistoric\",[21571768,\"CwJAQg8ADBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBSh7wrg03iUD2nhx+sY0UKMN/TVokFifVtS\",[{\"account\":\"0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371\",\"scopes\":\"CalledByEntry\"}],true]]": {
+"diagnostics": {
+"invokedcontracts": [
+{
+"call": [
+{
+"call": [
+{
+"hash": "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd"
+}
+],
+"hash": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1"
+}
+],
+"hash": "0x15c9bd3e43fca19ecf6c14e437d68345e053969b"
+}
+],
+"storagechanges": [
+{
+"key": "QgAAAAEBcYN4QOIM9JcerbPipSLM1+y1NFw=",
+"state": "Changed",
+"value": "ABUNtAY="
+},
+{
+"key": "QgAAAAEBvZ5IZ3rn5G0ctjPoYSz1Pua6Ed8=",
+"state": "Changed",
+"value": "APkV"
+}
+]
+},
+"exception": null,
+"gasconsumed": "137799",
+"notifications": [
+{
+"contract": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1",
+"eventname": "Transfer",
+"state": {
+"type": "Array",
+"value": [
+{
+"type": "ByteString",
+"value": "cYN4QOIM9JcerbPipSLM1+y1NFw="
+},
+{
+"type": "ByteString",
+"value": "vZ5IZ3rn5G0ctjPoYSz1Pua6Ed8="
+},
+{
+"type": "Integer",
+"value": "1000000"
+}
+]
+}
+}
+],
+"script": "CwJAQg8ADBS9nkhneufkbRy2M+hhLPU+5roR3wwUcYN4QOIM9JcerbPipSLM1+y1NFwUwB8MCHRyYW5zZmVyDBSh7wrg03iUD2nhx+sY0UKMN/TVokFifVtS",
+"stack": [
+{
+"type": "Boolean",
+"value": true
+}
+],
+"state": "HALT"
+},
+"[\"invokescripthistoric\",[21571768,\"QRSI2M4=\",[{\"account\":\"0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371\",\"scopes\":\"CalledByEntry\"}]]]": {
+"exception": null,
+"gasconsumed": "9",
+"notifications": [],
+"script": "QRSI2M4=",
+"stack": [
+{
+"type": "Integer",
+"value": "1999999991"
+}
+],
+"state": "HALT"
+},
+"[\"invokescripthistoric\",[21571768,\"QRSI2M4DURoCAAAAAACfQcNajLwLAkBCDwAMFL2eSGd65+RtHLYz6GEs9T7muhHfDBRxg3hA4gz0lx6ts+KlIszX7LU0XBTAHwwIdHJhbnNmZXIMFKHvCuDTeJQPaeHH6xjRQow39NWiQWJ9W1I=\",[{\"account\":\"0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371\",\"scopes\":\"CalledByEntry\"}],true]]": {
+"diagnostics": {
+"invokedcontracts": [
+{
+"call": [
+{
+"call": [
+{
+"hash": "0xfffdc93764dbaddd97c48f252a53ea4643faa3fd"
+}
+],
+"hash": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1"
+}
+],
+"hash": "0xc376515c232c1eaa28d535ac6a5adfa34d73bb41"
+}
+],
+"storagechanges": [
+{
+"key": "QgAAAAEBcYN4QOIM9JcerbPipSLM1+y1NFw=",
+"state": "Changed",
+"value": "ABUNtAY="
+},
+{
+"key": "QgAAAAEBvZ5IZ3rn5G0ctjPoYSz1Pua6Ed8=",
+"state": "Changed",
+"value": "APkV"
+}
+]
+},
+"exception": null,
+"gasconsumed": "1999999999",
+"notifications": [
+{
+"contract": "0xa2d5f4378c42d118ebc7e1690f9478d3e00aefa1",
+"eventname": "Transfer",
+"state": {
+"type": "Array",
+"value": [
+{
+"type": "ByteString",
+"value": "cYN4QOIM9JcerbPipSLM1+y1NFw="
+},
+{
+"type": "ByteString",
+"value": "vZ5IZ3rn5G0ctjPoYSz1Pua6Ed8="
+},
+{
+"type": "Integer",
+"value": "1000000"
+}
+]
+}
+}
+],
+"script": "QRSI2M4DURoCAAAAAACfQcNajLwLAkBCDwAMFL2eSGd65+RtHLYz6GEs9T7muhHfDBRxg3hA4gz0lx6ts+KlIszX7LU0XBTAHwwIdHJhbnNmZXIMFKHvCuDTeJQPaeHH6xjRQow39NWiQWJ9W1I=",
+"stack": [
+{
+"type": "Boolean",
+"value": true
+}
+],
+"state": "HALT"
+},
+"[\"invokescripthistoric\",[21571768,\"QRSI2M4DgJaYAAAAAACfQcNajLxBFIjYzg==\",[{\"account\":\"0x5c34b5ecd7cc22a5e2b3ad1e97f40ce240788371\",\"scopes\":\"CalledByEntry\"}]]]": {
+"exception": null,
+"gasconsumed": "1990000019",
+"notifications": [],
+"script": "QRSI2M4DgJaYAAAAAACfQcNajLxBFIjYzg==",
+"stack": [
+{
+"type": "Integer",
+"value": "9999981"
+}
+],
+"state": "HALT"
+}
+}

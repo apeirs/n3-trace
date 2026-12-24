@@ -476,6 +476,19 @@ def _gas_limited_replay(rpc: Any, start: int, script: bytes, signers: list[dict[
     return out
 
 
+def _rounds_gas(rpc: Any, height: int) -> bool:
+    """Whether the network had the Huyao hardfork at `height`.
+
+    Huyao charges fractions of a datoshi and nodes report totals rounded up, so a difference of two totals can be
+    1 datoshi away from the gas the script used by itself. Before Huyao every charge is a whole number here.
+    """
+    try:
+        forks = ((rpc.call("getversion", []) or {}).get("protocol") or {}).get("hardforks") or []
+        return any(str(f.get("name", "")).removeprefix("HF_") == "Huyao" and int(f["blockheight"]) <= height for f in forks)
+    except (RpcError, KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
 _CLEAR = b"\x49"
 MAX_EARLIER = 20  # earlier transactions of the block worth replaying first; more would load the public nodes
 
@@ -634,14 +647,19 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
         fees["size_fee"] = size * fee_per_byte
         fees["verification_fee"] = netfee - size * fee_per_byte
 
-    gas_limited = hash_swapped = False
+    gas_limited = hash_swapped = gas_rounded = False
     earlier_applied = 0
     storage_before: dict[str, bytes | None] | None = None
     if start is not None and at is None and execu is not None and isinstance(replay_raw, dict):
-        def same(raw: dict[str, Any]) -> bool:
-            return (raw.get("state") == execu.get("vmstate")
-                    and int(raw.get("gasconsumed") or 0) == int(execu.get("gasconsumed") or 0)
-                    and _same_notifs(raw.get("notifications") or [], onchain_notifs))
+        def same(raw: dict[str, Any], rounding: tuple[int, ...] = ()) -> bool:
+            """Same state, events and gas; `rounding`: what the chain's gas may differ by when `raw`'s is a difference."""
+            off = int(execu.get("gasconsumed") or 0) - int(raw.get("gasconsumed") or 0)
+            return (raw.get("state") == execu.get("vmstate") and (off == 0 or off in rounding)
+                    and _same_notifs(raw.get("notifications") or [], onchain_notifs)
+                    and (off == 0 or _rounds_gas(rpc, height)))
+
+        def is_rounded(raw: dict[str, Any]) -> bool:
+            return int(raw.get("gasconsumed") or 0) != int(execu.get("gasconsumed") or 0)
 
         def as_own(raw: dict[str, Any]) -> dict[str, Any]:
             """Same execution as on chain from a prefixed script: show it as the transaction's own script ran it."""
@@ -660,15 +678,19 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             swapped = False
             if limited is not None:
                 limited, swapped = _own_tx_hash(limited, onchain_notifs, txid)
-            if limited is not None and same(limited):
+            # The limit the script starts with is itself up to 1 datoshi off, either way.
+            if limited is not None and same(limited, (-1, 1)):
                 replay_raw, gas_limited, hash_swapped = as_own(limited), True, swapped
-        if not same(replay_raw) and position:
+                gas_rounded = is_rounded(limited)
+        if not gas_limited and not same(replay_raw) and position:
             got = _after_earlier(rpc, start, hashes[:position], script, signers_rpc)
             if got is not None:
                 after, before, n = got
                 after, swapped = _own_tx_hash(after, onchain_notifs, txid)
-                if same(after):
+                # ceil(earlier + own) - ceil(earlier) is ceil(own) or 1 less.
+                if same(after, (1,)):
                     replay_raw, earlier_applied, storage_before, hash_swapped = as_own(after), n, before, swapped
+                    gas_rounded = is_rounded(after)
 
     replay: dict[str, Any] | None = None
     invoked = None
@@ -697,6 +719,8 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             replay["earlier_in_block"] = earlier_applied
         if gas_limited:
             replay["gas_limit"] = sysfee
+        if gas_rounded:
+            replay["gas_rounded"] = True
         if hash_swapped:
             replay["tx_hash_substituted"] = True
         if replay["state"] != "HALT":
@@ -712,7 +736,7 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             same_notifs = _same_notifs(rnotifs, onchain_notifs)
             replay["match"] = {
                 "state": replay["state"] == onchain["state"],
-                "gas": replay["gasconsumed"] == onchain["gasconsumed"],
+                "gas": gas_rounded or replay["gasconsumed"] == onchain["gasconsumed"],
                 "notifications": same_notifs,
             }
             replay["matches"] = all(replay["match"].values())

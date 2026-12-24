@@ -134,6 +134,9 @@ Things to notice:
   on the COZ nodes). Contracts that read `GasLeft` can then take another path. When the plain replay differs,
   n3-trace replays again with the system fee as the limit and says so: `Replay on the state after block … with the
   system fee as gas limit: …, same as on chain`.
+  Its gas is a difference of totals that nodes round up since the Huyao hardfork (mainnet block 15,990,000), so from
+  there on it may be 1 datoshi off the chain's, and the line says so. The same holds for a replay behind the earlier
+  transactions of the block.
 - Storage keys are labelled: native prefixes by name (`balance[N…]`), text keys as text, `prefix + account`
   layouts as addresses.
 - Struct values get a delta per field. `unchanged:` marks a write of the value that was already there, which
@@ -482,7 +485,8 @@ newEpoch(45214) replayed on the state after block 21,436,146; on chain, epoch 45
   balance walk: 114 accounts, 0.04635291 GAS per account on average; one more account adds 0.0450972 GAS (replay after minting to a new account)
 ```
 
-Real run, NeoFS mainnet FS chain (default `--network fs-mainnet`, NeoGo 0.124.0), 2026-12-15, 7.5 s. Read it as:
+Real run, NeoFS mainnet FS chain (default `--network fs-mainnet`, NeoGo 0.124.0), 2026-12-15, 7.5 s, before the Huyao
+hardfork (FS block 21,475,000) lowered prices: on 2026-12-24 `newEpoch` used 1.07058228 GAS. Read it as:
 
 - Epoch `e` runs from block `getEpochBlock(e) + 1`, which holds its `newEpoch` transaction, to `getEpochBlock(e + 1)`.
   The netmap contract comes from the chain's NNS (`netmap.neofs`), or `--netmap HASH`.

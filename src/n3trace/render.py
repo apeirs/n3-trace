@@ -232,6 +232,8 @@ def transaction(m: dict[str, Any], tree_lines: int = 60, storage_rows: int = 40)
             if "matches" in r:
                 line += ", same as on chain" if r["matches"] else ", DIFFERENT from the chain (" + ", ".join(
                     k for k, ok in r["match"].items() if not ok) + ")"
+            if r.get("gas_rounded"):
+                line += " (gas within 1 datoshi: measured as a difference of totals the node rounds up since Huyao)"
             o.head(line)
             if r.get("exception"):
                 o(f"  exception: {cut(r['exception'], 200)}")
