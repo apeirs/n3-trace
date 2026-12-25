@@ -13,11 +13,11 @@ from . import storage as storage_mod
 from .chain import ContractBook
 from .codec import b64d, b64e, format_amount, hash_to_le, le_to_address, le_to_hash
 from .fault import explain
-from .rpc import RpcError, block_txs
+from .rpc import RpcError, app_execution, block_txs
 from .script import CallResult, DecodedScript, Unknown, decode_script
 from .tx import signer_view
 from .vm import syscall_id
-from .values import _printable, item_value, jsonable, render, typed_json
+from .values import _printable, item_value, jsonable, render, stack_view, typed_json
 
 GAS_DECIMALS = 8
 
@@ -653,7 +653,7 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
             "state": execu.get("vmstate"),
             "gasconsumed": int(execu.get("gasconsumed") or 0),
             "exception": execu.get("exception"),
-            "stack": [{"type": s.get("type"), "text": render(item_value(s), None, book)} for s in execu.get("stack") or []],
+            "stack": stack_view(execu.get("stack"), book),
             "notifications": notifications_view(onchain_notifs, book),
         }
     transfers = transfers_view(onchain_notifs, book)
@@ -765,9 +765,10 @@ def trace_tx(rpc: Any, txid: str, at: int | str | None = None, with_storage: boo
     # Rendered last, so hashes inside array arguments can be named by every contract the run touched.
     calls = calls_view(decoded, book)
     warnings: list[str] = []
-    if execu is None and not isinstance(log_res, RpcError):
-        warnings.append("the node's application log has no execution for this transaction: its on-chain result, events and "
-                        "token movements are not shown")
+    if execu is None:
+        why = (f"the node gave no application log for this transaction ({log_res})" if isinstance(log_res, RpcError) else
+               "the node's application log has no execution for this transaction")
+        warnings.append(f"{why}: its on-chain result, events and token movements are not shown")
     warnings += unread_transfers(onchain_notifs or (replay_raw.get("notifications") if at is not None and
                                                     not isinstance(replay_raw, RpcError) else None) or [], book)
     notes = scope_notes(signers, calls, decoded.exact, book)
@@ -840,6 +841,10 @@ def block_summary(rpc: Any, ref: str) -> dict[str, Any]:
         book = ContractBook(rpc)
         decs = []
         for i, h in enumerate(hashes):
+            for what, r in (("transaction", res[2 * i]), ("application log", res[2 * i + 1])):
+                if isinstance(r, RpcError):
+                    raise TraceError(f"block {block['index']}: the {what} of {h} could not be read ({r})")
+            app_execution(res[2 * i + 1], h)
             tx = res[2 * i]
             decs.append(decode_script(b64d(tx["script"])) if isinstance(tx, dict) else None)
         book.prefetch(c.contract for d in decs if d for c in d.calls if c.contract)

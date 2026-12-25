@@ -65,6 +65,8 @@ def cmd_tx(args: argparse.Namespace) -> int:
     finally:
         _save(rpc, args)
     _emit(m, args, render.transaction(m, args.tree_lines, args.storage_rows))
+    if at is None and m["onchain"] is None:
+        return EXIT_ERROR  # the node did not give the on-chain result: neither HALT nor FAULT
     state = (m["replay"] or {}).get("state") if at is not None else (m["onchain"] or {}).get("state")
     return EXIT_OK if state == "HALT" else EXIT_FAULT
 

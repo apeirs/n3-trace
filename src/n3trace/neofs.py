@@ -105,7 +105,7 @@ def summarize(blocks: list[dict[str, Any]], logs: dict[str, Any], book: Contract
                 "methods": {(c.contract, c.method) for c in calls},
                 "state": ex.get("vmstate"), "gasconsumed": int(ex.get("gasconsumed") or 0),
                 "sysfee": int(t.get("sysfee") or 0), "netfee": int(t.get("netfee") or 0),
-                "result": stack[0].get("value") if stack and stack[0].get("type") == "Boolean" else None,
+                "result": stack[0].get("value") if stack and isinstance(stack[0], dict) and stack[0].get("type") == "Boolean" else None,
                 "signers": t.get("signers") or [],
             })
     new = [r for r in rows if (netmap, "newEpoch") in r["methods"]]

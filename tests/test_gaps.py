@@ -43,6 +43,12 @@ BLOCK = {"index": 1, "merkleroot": "0x038b9aa9aed0e602276c0291d950417dd8c67e743d
     {"hash": "0xdcfc2e0e1984ca406329eeeae546dd7cbebe51c0f7654d7591d73bf498c33c8a"}]}
 
 
+# getapplicationlog for an unknown transaction: C# neo-node 3.11.6 and 3.11.3 (seed1t5.neo.org, 2026-12-25 and -15), and
+# any node without the plugin.
+NO_LOG = [("Unknown script container", -105), ("Invalid params - Unknown transaction/blockhash", -32602),
+          ("Method not found - getapplicationlog", -32601)]
+
+
 class BlockTransactions(unittest.TestCase):
     def test_complete(self):
         self.assertEqual(len(block_txs(BLOCK)), 3)
@@ -145,7 +151,44 @@ class Tx(unittest.TestCase):
         for log in ({"executions": []}, None):
             t = tape(FTB_SWAP)
             t[keys(t, "getapplicationlog")[0]] = log
-            self.assertIn("application log has no execution for this transaction", self.run_tx(t)[1])
+            code, out, _ = self.run_tx(t)
+            self.assertEqual(code, 2)
+            self.assertIn("application log has no execution for this transaction", out)
+
+    def test_no_log(self):
+        for text, number in NO_LOG:
+            t = tape(FTB_SWAP)
+            t[keys(t, "getapplicationlog")[0]] = {"__error__": text, "code": number}
+            code, out, _ = self.run_tx(t)
+            self.assertEqual(code, 2)  # was 3, FAULT, for a transaction that HALTed
+            self.assertIn(f"the node gave no application log for this transaction ({text}): its on-chain result", out)
+
+    def test_unserializable_stack_item(self):
+        """C# neo-node from 3.11.6 on puts a text in the log's stack; before, it left the stack out."""
+        t = tape(FTB_SWAP)
+        t[keys(t, "getapplicationlog")[0]]["executions"][0]["stack"] = ["error: too large", {"type": "Boolean", "value": True}]
+        code, out, _ = self.run_tx(t)
+        self.assertEqual(code, 0)
+        self.assertIn("Result: HALT", out)
+        self.assertRegex(out, "stack: .*error: too large.*, true")
+
+
+class Block(unittest.TestCase):
+    def test_unread_transaction(self):
+        for method in ("getapplicationlog", "getrawtransaction"):
+            for text, number in NO_LOG:
+                t = tape("block.json")
+                t[keys(t, method)[0]] = {"__error__": text, "code": number}
+                code, out, err = run_cli("block", "14831181", "--replay", saved(self, t))
+                self.assertEqual((code, out), (2, ""))  # was exit 0 with "gas 0" and "(0 events)"
+                self.assertIn(f"could not be read ({text})", err)
+
+    def test_log_without_execution(self):
+        t = tape("block.json")
+        t[keys(t, "getapplicationlog")[0]]["executions"] = []
+        code, out, err = run_cli("block", "14831181", "--replay", saved(self, t))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("no complete Application execution", err)
 
 
 class Preview(unittest.TestCase):
@@ -169,6 +212,10 @@ class Preview(unittest.TestCase):
     def test_no_diagnostics(self):
         self.assertNotIn("no_diagnostics", self.preview(self.answer()))
         self.assertEqual(self.preview(self.answer(diagnostics=1))["no_diagnostics"], "the node's answer lacks them")
+
+    def test_unserializable_stack_item(self):
+        r = dict(self.answer(), stack=["error: too large"])
+        self.assertIn("error: too large", render.preview(self.preview(r)))
 
     def test_no_events(self):
         out = render.preview(self.preview(self.answer(notifications=1)))
