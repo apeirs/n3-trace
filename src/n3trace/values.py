@@ -165,6 +165,12 @@ def item_value(item: Any) -> Any:
     return v
 
 
+def stack_view(stack: Any, book: Any = None) -> list[dict[str, Any]]:
+    """The result stack for display. A node that cannot serialize an item sends a text ("error: ...") in its place."""
+    return [{"type": s.get("type") if isinstance(s, dict) else None, "text": render(item_value(s), None, book)}
+            for s in stack or []]
+
+
 def typed_json(v: Any, typ: str | None) -> Any:
     """JSON form of a value of a known ABI type: hashes in their usual big-endian 0x form, the rest as jsonable."""
     if isinstance(v, (bytes, bytearray)):

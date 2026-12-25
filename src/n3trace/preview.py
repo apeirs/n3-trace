@@ -26,7 +26,7 @@ from .trace import (
     lacks_diagnostics, last_entered, plain_invoke, transfers_view, tree_count, tree_depth, unread_transfers,
 )
 from .tx import Transaction, TxFormatError, parse_scopes, rpc_signer, scope_names, signer_view
-from .values import item_value, render
+from .values import render, stack_view
 from .vm import emit_contract_call
 
 ALIASES = {"gas": "GasToken", "neo": "NeoToken", "policy": "PolicyContract", "management": "ContractManagement",
@@ -413,7 +413,7 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
     stack = inv.get("stack") or []
     if state == "HALT" and decoded.exact and len(kept) == len(stack):
         for c, item in zip(kept, stack):
-            if c.method == "transfer" and item.get("type") == "Boolean" and item.get("value") is False:
+            if c.method == "transfer" and isinstance(item, dict) and item.get("type") == "Boolean" and item.get("value") is False:
                 name = (book.get(c.contract).name if book.get(c.contract) else c.contract)
                 warnings.append(f"call #{c.index + 1} {name}.transfer returns false: nothing is transferred, yet the "
                                 "transaction succeeds and its fees are paid (balance too low, or the sender did not sign)")
@@ -441,7 +441,7 @@ def preview(rpc: Any, script: bytes, signers: list[dict[str, Any]], tx: Transact
             "state": state,
             "gasconsumed": gasconsumed,
             "exception": inv.get("exception"),
-            "stack": [{"type": s.get("type"), "text": render(item_value(s), None, book)} for s in inv.get("stack") or []],
+            "stack": stack_view(inv.get("stack"), book),
             "notifications": notifications_view(notifs, book),
         },
         "transfers": transfers,

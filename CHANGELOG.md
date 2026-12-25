@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.5 (2026-12-25)
+
+- `block`: a transaction whose application log or script the node did not give was shown with `gas 0` and `(0 events)`, exit 0.
+  The command now stops, names the transaction and the node's reason, and **exits 2**.
+- `tx`: without an application log it printed `?`, gave no reason and exited 3, the code for FAULT. It now says that the
+  on-chain result, events and token movements are not shown, and why, and **exits 2**.
+- `tx`, `preview`: a result item that the node sends as a text (`"error: ..."`, because it could not serialize the item)
+  ended in a Python traceback. The text is now shown. C# nodes write such items to application logs since 3.11.6.
+
 ## 0.6.4 (2026-12-24)
 
 Node answers with something missing are no longer read as complete:
