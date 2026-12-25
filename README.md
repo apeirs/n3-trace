@@ -193,6 +193,9 @@ What the signers' balances do
 …
 ```
 
+This account no longer holds any GAS, so today the same command reports that nothing is transferred. Use an
+address that holds enough.
+
 An entry script that would FAULT (a transfer of 1,000,000 GAS, more than that account holds, with the result ASSERTed; the script is one `transfer` call followed by the `ASSERT` opcode `39`, so you can paste it as is):
 
 ```
@@ -505,6 +508,9 @@ newEpoch(45214) replayed on the state after block 21,436,146; on chain, epoch 45
   calls from netmap: NeoToken, StdLib x6, NeoFS Balance, LedgerContract
   balance walk: 114 accounts, 0.04635291 GAS per account on average; one more account adds 0.0450972 GAS (replay after minting to a new account)
 ```
+
+Public FS nodes no longer serve blocks this old, so this exact command now ends with `Unknown block`. Run
+`n3-trace neofs-epoch` for the last complete epoch.
 
 Real run, NeoFS mainnet FS chain (default `--network fs-mainnet`, NeoGo 0.124.0), 2026-12-15, 7.5 s, before the Huyao
 hardfork (FS block 21,475,000) lowered prices: on 2026-12-24 `newEpoch` used 1.07058228 GAS. Read it as:
