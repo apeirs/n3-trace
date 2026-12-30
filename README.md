@@ -7,7 +7,7 @@ needs a NeoGo node (the default public COZ nodes are); see [Requirements and lim
 pip install git+https://github.com/apeirs/n3-trace
 n3-trace tx 0x45221017442f49751845059878b0ac3f08ba36c918510c181eae50fed14dd6ea
 n3-trace preview --call gas transfer NXV… NYm… 0.5 null --signer NXV…
-n3-trace preview --request @request.json --signer NXV…      # what a dApp asks your wallet to sign
+n3-trace preview --request @request.json --signer NXV…      # what a dApp asks your wallet to sign (sample request below)
 ```
 
 For one transaction, `n3-trace tx` gives you:
@@ -246,6 +246,30 @@ arguments, signers and scopes. The wallet builds the entry script from it with n
 `--request` takes that JSON (as is, or inside its WalletConnect envelope), builds the same script, and previews it.
 `--signer` fills in the account the request leaves to the wallet.
 
+A complete one to try. It asks for a transfer of 0.5 GAS; nothing is signed or sent:
+
+```
+cat > request.json <<'EOF'
+{
+  "invocations": [{
+    "scriptHash": "0xd2a4cff31913016155e38e474a2c06d08be276cf",
+    "operation": "transfer",
+    "args": [
+      {"type": "Hash160", "value": "NhWXj9JfCsF4X6v5ahzHrRH8PQHnrfB8FT"},
+      {"type": "Hash160", "value": "NcpYQyfknkSrqW1ZW6ku4LRu9h5Tt3dqGv"},
+      {"type": "Integer", "value": "50000000"},
+      {"type": "Any", "value": null}
+    ],
+    "abortOnFail": true
+  }],
+  "signers": [{"scopes": "CalledByEntry"}]
+}
+EOF
+n3-trace preview --request @request.json --signer NhWXj9JfCsF4X6v5ahzHrRH8PQHnrfB8FT
+```
+
+It answers "would succeed", shows -0.5 GAS for the signer, and names the contract its `CalledByEntry` scope covers.
+
 The script is built as neon-js builds it, quirks included, and the quirks are named: a Boolean given as the text
 `"false"` is signed as `true` (`!!value`), an Integer `"1.9"` as `1` (the fraction is dropped), a JSON number is
 rounded, and a ByteArray `"0xab"` is read as base64, not hex. `scripts/request_roundtrip.py` checks the encoder on
@@ -278,7 +302,8 @@ fees are still paid. The preview says so (mainnet transaction 0x31dc636e…09e5 
 had left):
 
 ```
-$ n3-trace preview --request @tests/fixtures/request-gas-transfer.json
+$ curl -sO https://raw.githubusercontent.com/apeirs/n3-trace/master/tests/fixtures/request-gas-transfer.json
+$ n3-trace preview --request @request-gas-transfer.json
 Preview on the state after block 15,733,770: would succeed
   built from a dApp request: 1 invocation, encoded as neon-js does (94 B script)
   gas needed 0.00215925
